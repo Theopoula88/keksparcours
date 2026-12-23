@@ -30,13 +30,6 @@
   .sprache button[aria-pressed="true"] { background: var(--lila); color: #fff; border-color: var(--lila); }
   .knopf { font-weight: 700; font-size: .9rem; text-decoration: none; border-radius: 999px; padding: 7px 14px; background: var(--mint); color: #fff; }
   .aussen { overflow-x: auto; padding: 0 14px 18px; }
-  /* Handy quer: kleine Kopfzeile, damit das ganze Spielfeld über die Adressleiste passt */
-  @media (max-height: 500px) {
-    header { padding: 4px 8px; gap: 6px; } header img { width: 30px; height: 30px; } h1 { font-size: 1rem; }
-    .sprache button { padding: 2px 8px; } .knopf { padding: 4px 10px; font-size: .8rem; }
-    .aussen { padding: 0 6px 6px; }
-    .buehne { width: min(100%, calc((100vh - 52px) * 16 / 9)); width: min(100%, calc((100svh - 52px) * 16 / 9)); }
-  }
   @media (max-width: 600px) { .aussen { padding: 0 6px 12px; } header { padding: 8px; } h1 { font-size: 1.15rem; } }
   .buehne { position: relative; width: min(100%, calc((100vh - 120px) * 16 / 9)); width: min(100%, calc((100svh - 120px) * 16 / 9)); min-width: 300px; max-width: 1250px; margin: 0 auto; aspect-ratio: 16 / 9;
             border-radius: 18px; overflow: hidden; box-shadow: 0 0 0 4px #fff, 0 8px 26px rgba(112, 73, 184, .25); touch-action: none; user-select: none; }
@@ -88,6 +81,17 @@
   .pausiert-hg { position: absolute; inset: 0; background: rgba(43, 35, 64, .35); z-index: 2; display: none; }
   .pausiert-hg.zeigen { display: block; }
   @keyframes puls { 0%, 100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.08); } }
+  /* Handy: das Spielfeld füllt den ganzen Bildschirm, ohne Kopfzeile.
+     Quer: so groß wie möglich. Hochkant: das Spielfeld wird gedreht, man hält das Handy dann einfach quer. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    header { display: none; } body { overflow: hidden; } .aussen { padding: 0; }
+    .buehne { width: min(100vw, calc(100vh * 16 / 9)); width: min(100vw, calc(100dvh * 16 / 9)); min-width: 0; border-radius: 0; box-shadow: none; }
+  }
+  @media (orientation: portrait) and (max-width: 600px) {
+    header { display: none; } body { overflow: hidden; } .aussen { padding: 0; }
+    .buehne { position: fixed; left: 50%; top: 50%; width: min(100vh, calc(100vw * 16 / 9)); width: min(100dvh, calc(100vw * 16 / 9));
+              min-width: 0; max-width: none; border-radius: 0; box-shadow: none; transform: translate(-50%, -50%) rotate(90deg); }
+  }
 </style>
 </head>
 <body>
@@ -201,11 +205,12 @@ const leinwand = document.getElementById('leinwand');
 const g = leinwand.getContext('2d');
 let massstab = 1;
 function groesse() {
-  const r = buehne.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
-  leinwand.width = Math.round(r.width * dpr); leinwand.height = Math.round(r.height * dpr);
+  // offsetWidth/Height: echte Größe, auch wenn das Spielfeld auf dem Handy gedreht ist
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  leinwand.width = Math.round(buehne.offsetWidth * dpr); leinwand.height = Math.round(buehne.offsetHeight * dpr);
   massstab = leinwand.width / W;
 }
-addEventListener('resize', groesse); groesse();
+addEventListener('resize', groesse); addEventListener('orientationchange', () => setTimeout(groesse, 300)); groesse();
 
 // Stufen
 let stufe = 1;   // jeder Lauf beginnt auf Stufe 1 (wird nicht gespeichert)
