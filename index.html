@@ -31,7 +31,7 @@
   .knopf { font-weight: 700; font-size: .9rem; text-decoration: none; border-radius: 999px; padding: 7px 14px; background: var(--mint); color: #fff; }
   .aussen { overflow-x: auto; padding: 0 14px 18px; }
   @media (max-width: 600px) { .aussen { padding: 0 6px 12px; } header { padding: 8px; } h1 { font-size: 1.15rem; } }
-  .buehne { position: relative; width: min(100%, calc((100vh - 120px) * 16 / 9)); width: min(100%, calc((100svh - 120px) * 16 / 9)); min-width: 300px; max-width: 1250px; margin: 0 auto; aspect-ratio: 16 / 9;
+  .buehne { position: relative; width: min(100%, calc((100vh - 120px) * 16 / 9)); width: min(100%, calc((100svh - 120px) * 16 / 9)); min-width: 300px; max-width: 1600px; margin: 0 auto; aspect-ratio: 16 / 9;
             border-radius: 18px; overflow: hidden; box-shadow: 0 0 0 4px #fff, 0 8px 26px rgba(112, 73, 184, .25); touch-action: none; user-select: none; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
   .stufen { position: absolute; left: 1.2%; bottom: 2%; display: flex; gap: .6vw; z-index: 2; }
@@ -95,6 +95,16 @@
     .drehtipp { display: block; width: 70px; margin: 14vh auto 14px; animation: drehen 2.4s ease-in-out infinite; }
   }
   @keyframes drehen { 0%, 30% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+  /* Groß-Knopf oben rechts: Spiel bildschirmfüllend (Kopfzeile weg), nochmal tippen = zurück */
+  .gross { position: absolute; right: 1.2%; top: 2%; width: clamp(40px, 4.8vw, 64px); aspect-ratio: 1; border-radius: 50%; border: 3px solid #fff; z-index: 3;
+           background: rgba(112, 73, 184, .85); cursor: pointer; padding: 0; display: grid; place-items: center; box-shadow: 0 3px 8px rgba(0, 0, 0, .25); }
+  .gross svg { width: 58%; height: 58%; pointer-events: none; }
+  .gross .zu { display: none; } html.vollbild .gross .auf { display: none; } html.vollbild .gross .zu { display: block; }
+  html.vollbild, html.vollbild body { background: #2b2340; overflow: hidden; }
+  html.vollbild header, html.vollbild .drehtipp { display: none; }
+  html.vollbild .aussen { padding: 0; height: 100vh; height: 100dvh; display: grid; place-items: center; }
+  html.vollbild .buehne { position: relative; left: auto; top: auto; transform: none; width: min(100vw, calc(100vh * 16 / 9)); width: min(100vw, calc(100dvh * 16 / 9));
+                          min-width: 0; max-width: none; border-radius: 0; box-shadow: none; }
 </style>
 </head>
 <body>
@@ -113,6 +123,7 @@
 <div class="aussen">
   <svg class="drehtipp" viewBox="0 0 60 60" aria-hidden="true"><rect x="18" y="4" width="24" height="52" rx="5" fill="#7049b8"/><rect x="21" y="9" width="18" height="40" rx="2" fill="#bfe8ff"/><circle cx="30" cy="52" r="2" fill="#fff"/></svg>
   <div class="buehne" id="buehne">
+    <button class="gross" id="gross"><svg class="auf" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="zu" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <canvas id="leinwand" role="img"></canvas>
     <div class="spielwahl" id="spielwahl">
       <button data-welt="0" aria-pressed="true"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="18.5" y="20" width="3" height="18" fill="#c9b6e8"/><circle cx="20" cy="15" r="12" fill="#ff6fb8"/><path d="M20 15 m-7 0 a7 7 0 1 1 7 7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg><span>1</span></button>
@@ -137,11 +148,11 @@
 <script>
 // ---------- Sprache (nur Überschrift, Knöpfe und unsichtbare Beschriftungen) ----------
 const TEXTE = {
-  de: { titel: 'Kikis Keksparcours', zurueck: 'Zurück in den Garten', sprache: 'Sprache', start: 'Loslaufen', wahl: 'Spiel', nochmal: 'Zum nächsten Spiel', ergebnis: 'Geschafft! Gesammelte Schokolinsen und nächstes Spiel', pause: 'Pause', weiter: 'Weiterlaufen', stufen: 'Tempo', stufe: 'Stufe',
+  de: { titel: 'Kikis Keksparcours', zurueck: 'Zurück in den Garten', sprache: 'Sprache', start: 'Loslaufen', wahl: 'Spiel', nochmal: 'Zum nächsten Spiel', ergebnis: 'Geschafft! Gesammelte Schokolinsen und nächstes Spiel', gross: 'Spiel groß machen', pause: 'Pause', weiter: 'Weiterlaufen', stufen: 'Tempo', stufe: 'Stufe',
         spiel: 'Spielfeld: Kiki rennt auf dem Keksweg. Tippe, damit sie springt, zweimal für einen Doppelsprung. Sammle Schokolinsen, Bonbons und Lollis.' },
-  en: { titel: 'Kiki’s Cookie Run', zurueck: 'Back to the garden', sprache: 'Language', start: 'Start running', wahl: 'Game', nochmal: 'To the next game', ergebnis: 'Well done! Chocolate buttons collected and next game', pause: 'Pause', weiter: 'Keep running', stufen: 'Speed', stufe: 'Level',
+  en: { titel: 'Kiki’s Cookie Run', zurueck: 'Back to the garden', sprache: 'Language', start: 'Start running', wahl: 'Game', nochmal: 'To the next game', ergebnis: 'Well done! Chocolate buttons collected and next game', gross: 'Make the game big', pause: 'Pause', weiter: 'Keep running', stufen: 'Speed', stufe: 'Level',
         spiel: 'Game: Kiki runs along the cookie path. Tap to jump, twice for a double jump. Collect chocolate buttons, sweets and lollipops.' },
-  el: { titel: 'Το τρέξιμο της Κίκι', zurueck: 'Πίσω στον κήπο', sprache: 'Γλώσσα', start: 'Ξεκίνα να τρέχεις', wahl: 'Παιχνίδι', nochmal: 'Στο επόμενο παιχνίδι', ergebnis: 'Τα κατάφερες! Σοκοφρετάκια και επόμενο παιχνίδι', pause: 'Παύση', weiter: 'Συνέχισε να τρέχεις', stufen: 'Ταχύτητα', stufe: 'Επίπεδο',
+  el: { titel: 'Το τρέξιμο της Κίκι', zurueck: 'Πίσω στον κήπο', sprache: 'Γλώσσα', start: 'Ξεκίνα να τρέχεις', wahl: 'Παιχνίδι', nochmal: 'Στο επόμενο παιχνίδι', ergebnis: 'Τα κατάφερες! Σοκοφρετάκια και επόμενο παιχνίδι', gross: 'Μεγάλο παιχνίδι', pause: 'Παύση', weiter: 'Συνέχισε να τρέχεις', stufen: 'Ταχύτητα', stufe: 'Επίπεδο',
         spiel: 'Παιχνίδι: η Κίκι τρέχει στο μπισκοτένιο μονοπάτι. Πάτα για να πηδήξει, δύο φορές για διπλό άλμα. Μάζεψε σοκοφρετάκια, καραμέλες και γλειφιτζούρια.' },
 };
 let sprache = localStorage.getItem('kekswelt-sprache') || 'de';
@@ -150,6 +161,7 @@ function texteSetzen() {
   document.documentElement.lang = sprache;
   document.title = t.titel;
   document.getElementById('titel').textContent = t.titel;
+  document.getElementById('gross').setAttribute('aria-label', t.gross);
   document.getElementById('zurueck').textContent = t.zurueck;
   document.getElementById('sprachgruppe').setAttribute('aria-label', t.sprache);
   document.getElementById('leinwand').setAttribute('aria-label', t.spiel);
@@ -215,6 +227,22 @@ function groesse() {
   massstab = leinwand.width / W;
 }
 addEventListener('resize', groesse); groesse();
+// Groß-Knopf: ganzer Bildschirm (wo das Handy es kann, sonst einfach ohne Kopfzeile so groß wie möglich)
+const grossKnopf = document.getElementById('gross');
+function grossSetzen(an) { document.documentElement.classList.toggle('vollbild', an); setTimeout(groesse, 50); setTimeout(groesse, 400); }
+grossKnopf.addEventListener('pointerdown', (e) => e.stopPropagation());
+grossKnopf.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const an = !document.documentElement.classList.contains('vollbild');
+  grossSetzen(an);
+  const el = document.documentElement;
+  try {
+    if (an && el.requestFullscreen) el.requestFullscreen().catch(() => {});
+    else if (an && el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    else if (!an && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  } catch (err) { /* dann eben nur ohne Kopfzeile */ }
+});
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) grossSetzen(false); });
 // nach dem Drehen des Handys: Größe neu messen, sobald das Spielfeld seine neue Größe hat
 if (window.ResizeObserver) new ResizeObserver(groesse).observe(buehne);
 addEventListener('orientationchange', () => { [100, 400, 900].forEach((t) => setTimeout(groesse, t)); });
