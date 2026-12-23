@@ -29,11 +29,12 @@
   .sprache button[aria-pressed="true"] { background: var(--lila); color: #fff; border-color: var(--lila); }
   .knopf { font-weight: 700; font-size: .9rem; text-decoration: none; border-radius: 999px; padding: 7px 14px; background: var(--mint); color: #fff; }
   .aussen { overflow-x: auto; padding: 0 14px 18px; }
-  .buehne { position: relative; width: 100%; min-width: 640px; max-width: 1250px; margin: 0 auto; aspect-ratio: 16 / 9;
+  @media (max-width: 600px) { .aussen { padding: 0 6px 12px; } header { padding: 8px; } h1 { font-size: 1.15rem; } }
+  .buehne { position: relative; width: min(100%, calc((100vh - 120px) * 16 / 9)); min-width: 300px; max-width: 1250px; margin: 0 auto; aspect-ratio: 16 / 9;
             border-radius: 18px; overflow: hidden; box-shadow: 0 0 0 4px #fff, 0 8px 26px rgba(112, 73, 184, .25); touch-action: none; user-select: none; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
   .stufen { position: absolute; left: 1.2%; bottom: 2%; display: flex; gap: .6vw; z-index: 2; }
-  .stufen button { width: clamp(40px, 4.6vw, 62px); aspect-ratio: 1; border-radius: 50%; border: 3px solid #fff; background: rgba(255, 255, 255, .75);
+  .stufen button { width: clamp(30px, 4.6vw, 62px); aspect-ratio: 1; border-radius: 50%; border: 3px solid #fff; background: rgba(255, 255, 255, .75);
                    cursor: pointer; padding: 0; display: grid; place-items: center; box-shadow: 0 3px 8px rgba(0, 0, 0, .25); }
   .stufen button[aria-pressed="true"] { background: #ff6fb8; transform: scale(1.1); }
   .stufen svg { width: 80%; height: 80%; pointer-events: none; }
@@ -43,13 +44,14 @@
   .start svg { width: 46%; margin-left: 8%; }
   .start[hidden] { display: none; }
   /* Spielwahl unter dem Start-Knopf: Spiel 1 (Lolli-Land) oder Spiel 2 (Kekswelt-Häuser) */
-  .spielwahl { position: absolute; left: 50%; top: 78%; transform: translateX(-50%); display: flex; gap: 2.4vw; z-index: 3; }
+  /* gleich groß wie die Keks-Knöpfe und direkt daneben (auch auf dem Handy sichtbar) */
+  .spielwahl { --k: clamp(30px, 4.6vw, 62px); position: absolute; left: calc(1.2% + 3 * var(--k) + 1.2vw + 4% ); bottom: 2%; display: flex; gap: .9vw; z-index: 3; }
   .spielwahl[hidden] { display: none; }
-  .spielwahl button { position: relative; width: clamp(64px, 8vw, 110px); aspect-ratio: 1; border-radius: 50%; border: 4px solid #fff; cursor: pointer; padding: 0;
+  .spielwahl button { position: relative; width: var(--k); aspect-ratio: 1; border-radius: 50%; border: 3px solid #fff; cursor: pointer; padding: 0;
                       background: #fff8fc; box-shadow: 0 6px 16px rgba(0, 0, 0, .2); display: grid; place-items: center; transition: transform .15s; }
   .spielwahl button svg { width: 64%; height: 64%; pointer-events: none; }
   .spielwahl button span { position: absolute; right: -8%; top: -8%; width: 40%; aspect-ratio: 1; border-radius: 50%; background: #7049b8; color: #fff; border: 3px solid #fff;
-                           display: grid; place-items: center; font: 800 clamp(14px, 1.9vw, 24px)/1 "Segoe UI", system-ui, sans-serif; pointer-events: none; }
+                           display: grid; place-items: center; font: 800 clamp(10px, 1.4vw, 18px)/1 "Segoe UI", system-ui, sans-serif; pointer-events: none; }
   .spielwahl button[data-welt="0"] { background: radial-gradient(circle at 35% 30%, #fff, #ffc2dc); }
   .spielwahl button[data-welt="1"] { background: radial-gradient(circle at 35% 30%, #fff, #ffe08a); border-radius: 30%; }
   .spielwahl button[data-welt="2"] { background: radial-gradient(circle at 35% 30%, #fff, #b8e8a8); border-radius: 50% 50% 22% 22%; }
