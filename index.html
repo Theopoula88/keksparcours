@@ -87,11 +87,14 @@
     header { display: none; } body { overflow: hidden; } .aussen { padding: 0; }
     .buehne { width: min(100vw, calc(100vh * 16 / 9)); width: min(100vw, calc(100dvh * 16 / 9)); min-width: 0; border-radius: 0; box-shadow: none; }
   }
+  /* Handy hochkant: Spielfeld über die ganze Breite, darüber ein kleines Handy-Bild, das zum Querlegen einlädt (keine Schrift) */
+  .drehtipp { display: none; }
   @media (orientation: portrait) and (max-width: 600px) {
-    header { display: none; } body { overflow: hidden; } .aussen { padding: 0; }
-    .buehne { position: fixed; left: 50%; top: 50%; width: min(100vh, calc(100vw * 16 / 9)); width: min(100dvh, calc(100vw * 16 / 9));
-              min-width: 0; max-width: none; border-radius: 0; box-shadow: none; transform: translate(-50%, -50%) rotate(90deg); }
+    header { padding: 4px 8px; } .aussen { padding: 0; }
+    .buehne { width: 100%; min-width: 0; border-radius: 0; box-shadow: none; }
+    .drehtipp { display: block; width: 70px; margin: 14vh auto 14px; animation: drehen 2.4s ease-in-out infinite; }
   }
+  @keyframes drehen { 0%, 30% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
 </style>
 </head>
 <body>
@@ -108,6 +111,7 @@
 </header>
 
 <div class="aussen">
+  <svg class="drehtipp" viewBox="0 0 60 60" aria-hidden="true"><rect x="18" y="4" width="24" height="52" rx="5" fill="#7049b8"/><rect x="21" y="9" width="18" height="40" rx="2" fill="#bfe8ff"/><circle cx="30" cy="52" r="2" fill="#fff"/></svg>
   <div class="buehne" id="buehne">
     <canvas id="leinwand" role="img"></canvas>
     <div class="spielwahl" id="spielwahl">
@@ -210,7 +214,10 @@ function groesse() {
   leinwand.width = Math.round(buehne.offsetWidth * dpr); leinwand.height = Math.round(buehne.offsetHeight * dpr);
   massstab = leinwand.width / W;
 }
-addEventListener('resize', groesse); addEventListener('orientationchange', () => setTimeout(groesse, 300)); groesse();
+addEventListener('resize', groesse); groesse();
+// nach dem Drehen des Handys: Größe neu messen, sobald das Spielfeld seine neue Größe hat
+if (window.ResizeObserver) new ResizeObserver(groesse).observe(buehne);
+addEventListener('orientationchange', () => { [100, 400, 900].forEach((t) => setTimeout(groesse, t)); });
 
 // Stufen
 let stufe = 1;   // jeder Lauf beginnt auf Stufe 1 (wird nicht gespeichert)
