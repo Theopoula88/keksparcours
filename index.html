@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Keksparcours</title>
+<title>Kikis Keksparcours</title>
 <!--
   Kikis Laufspiel: eine eigene kleine Spielwelt. Kiki rennt auf dem Keksweg nach rechts, die Landschaft zieht vorbei.
   Antippen (oder Leertaste / Pfeil hoch): Kiki springt. In der Luft noch einmal antippen: Doppelsprung.
@@ -84,7 +84,7 @@
 
 <header>
   <img src="bilder/kiki-laeuft.webp" alt="">
-  <h1 id="titel">Keksparcours</h1>
+  <h1 id="titel">Kikis Keksparcours</h1>
   <div class="rechts">
     <div class="sprache" role="group" id="sprachgruppe">
       <button data-sprache="de">DE</button><button data-sprache="en">EN</button><button data-sprache="el">ΕΛ</button>
@@ -119,11 +119,11 @@
 <script>
 // ---------- Sprache (nur Überschrift, Knöpfe und unsichtbare Beschriftungen) ----------
 const TEXTE = {
-  de: { titel: 'Keksparcours', zurueck: 'Zurück in den Garten', sprache: 'Sprache', start: 'Loslaufen', wahl: 'Spiel', nochmal: 'Zum nächsten Spiel', ergebnis: 'Geschafft! Gesammelte Schokolinsen und nächstes Spiel', pause: 'Pause', weiter: 'Weiterlaufen', stufen: 'Tempo', stufe: 'Stufe',
+  de: { titel: 'Kikis Keksparcours', zurueck: 'Zurück in den Garten', sprache: 'Sprache', start: 'Loslaufen', wahl: 'Spiel', nochmal: 'Zum nächsten Spiel', ergebnis: 'Geschafft! Gesammelte Schokolinsen und nächstes Spiel', pause: 'Pause', weiter: 'Weiterlaufen', stufen: 'Tempo', stufe: 'Stufe',
         spiel: 'Spielfeld: Kiki rennt auf dem Keksweg. Tippe, damit sie springt, zweimal für einen Doppelsprung. Sammle Schokolinsen, Bonbons und Lollis.' },
-  en: { titel: 'Cookie Run', zurueck: 'Back to the garden', sprache: 'Language', start: 'Start running', wahl: 'Game', nochmal: 'To the next game', ergebnis: 'Well done! Chocolate buttons collected and next game', pause: 'Pause', weiter: 'Keep running', stufen: 'Speed', stufe: 'Level',
+  en: { titel: 'Kiki’s Cookie Run', zurueck: 'Back to the garden', sprache: 'Language', start: 'Start running', wahl: 'Game', nochmal: 'To the next game', ergebnis: 'Well done! Chocolate buttons collected and next game', pause: 'Pause', weiter: 'Keep running', stufen: 'Speed', stufe: 'Level',
         spiel: 'Game: Kiki runs along the cookie path. Tap to jump, twice for a double jump. Collect chocolate buttons, sweets and lollipops.' },
-  el: { titel: 'Τρέξιμο με μπισκότα', zurueck: 'Πίσω στον κήπο', sprache: 'Γλώσσα', start: 'Ξεκίνα να τρέχεις', wahl: 'Παιχνίδι', nochmal: 'Στο επόμενο παιχνίδι', ergebnis: 'Τα κατάφερες! Σοκοφρετάκια και επόμενο παιχνίδι', pause: 'Παύση', weiter: 'Συνέχισε να τρέχεις', stufen: 'Ταχύτητα', stufe: 'Επίπεδο',
+  el: { titel: 'Το τρέξιμο της Κίκι', zurueck: 'Πίσω στον κήπο', sprache: 'Γλώσσα', start: 'Ξεκίνα να τρέχεις', wahl: 'Παιχνίδι', nochmal: 'Στο επόμενο παιχνίδι', ergebnis: 'Τα κατάφερες! Σοκοφρετάκια και επόμενο παιχνίδι', pause: 'Παύση', weiter: 'Συνέχισε να τρέχεις', stufen: 'Ταχύτητα', stufe: 'Επίπεδο',
         spiel: 'Παιχνίδι: η Κίκι τρέχει στο μπισκοτένιο μονοπάτι. Πάτα για να πηδήξει, δύο φορές για διπλό άλμα. Μάζεψε σοκοφρετάκια, καραμέλες και γλειφιτζούρια.' },
 };
 let sprache = localStorage.getItem('kekswelt-sprache') || 'de';
