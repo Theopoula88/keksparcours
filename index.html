@@ -105,6 +105,11 @@
   html.vollbild .aussen { padding: 0; height: 100vh; height: 100dvh; display: grid; place-items: center; }
   html.vollbild .buehne { position: relative; left: auto; top: auto; transform: none; width: min(100vw, calc(100vh * 16 / 9)); width: min(100vw, calc(100dvh * 16 / 9));
                           min-width: 0; max-width: none; border-radius: 0; box-shadow: none; }
+  /* groß, aber das Handy steht noch hochkant (Drehen gesperrt): Spielfeld quer über den ganzen Bildschirm legen */
+  @media (orientation: portrait) {
+    html.vollbild .buehne { position: fixed; left: 50%; top: 50%; width: min(100vh, calc(100vw * 16 / 9)); width: min(100dvh, calc(100vw * 16 / 9));
+                            transform: translate(-50%, -50%) rotate(90deg); }
+  }
 </style>
 </head>
 <body>
@@ -231,17 +236,25 @@ addEventListener('resize', groesse); groesse();
 const grossKnopf = document.getElementById('gross');
 function grossSetzen(an) { document.documentElement.classList.toggle('vollbild', an); setTimeout(groesse, 50); setTimeout(groesse, 400); }
 grossKnopf.addEventListener('pointerdown', (e) => e.stopPropagation());
-grossKnopf.addEventListener('click', (e) => {
-  e.stopPropagation();
-  const an = !document.documentElement.classList.contains('vollbild');
+function grossMachen(an) {
   grossSetzen(an);
   const el = document.documentElement;
   try {
-    if (an && el.requestFullscreen) el.requestFullscreen().catch(() => {});
-    else if (an && el.webkitRequestFullscreen) el.webkitRequestFullscreen();
-    else if (!an && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (an && el.requestFullscreen) {
+      // Android: ganzer Bildschirm und quer festhalten, auch wenn das automatische Drehen am Handy aus ist
+      el.requestFullscreen({ navigationUI: 'hide' }).then(() => {
+        if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+      }).catch(() => {});
+    } else if (an && el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    else if (!an && document.fullscreenElement) {
+      if (screen.orientation && screen.orientation.unlock) try { screen.orientation.unlock(); } catch (err) { /* egal */ }
+      document.exitFullscreen().catch(() => {});
+    }
   } catch (err) { /* dann eben nur ohne Kopfzeile */ }
-});
+}
+grossKnopf.addEventListener('click', (e) => { e.stopPropagation(); grossMachen(!document.documentElement.classList.contains('vollbild')); });
+// auf Handy und Tablet wird das Spiel beim Loslaufen automatisch groß und quer
+const istHandy = window.matchMedia('(pointer: coarse)').matches;
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) grossSetzen(false); });
 // nach dem Drehen des Handys: Größe neu messen, sobald das Spielfeld seine neue Größe hat
 if (window.ResizeObserver) new ResizeObserver(groesse).observe(buehne);
@@ -331,7 +344,7 @@ document.getElementById('pause').addEventListener('pointerdown', (e) => e.stopPr
 addEventListener('keydown', (e) => { if (e.code === 'KeyP' || e.code === 'Escape') pauseUmschalten(); });
 // Wechselt man das Fenster, macht das Spiel von selbst Pause
 document.addEventListener('visibilitychange', () => { if (document.hidden && laeuft && !pausiert) pauseUmschalten(); });
-document.getElementById('start').addEventListener('click', starten);
+document.getElementById('start').addEventListener('click', () => { if (istHandy && !document.documentElement.classList.contains('vollbild')) grossMachen(true); starten(); });
 
 // ---------- Welt erzeugen ----------
 const zufall = (a, b) => a + Math.random() * (b - a);
