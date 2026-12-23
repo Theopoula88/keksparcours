@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kikis Keksparcours · Kikis Kekswelt</title>
+<!--
+  Kikis Laufspiel: eine eigene kleine Spielwelt. Kiki rennt auf dem Keksweg nach rechts, die Landschaft zieht vorbei.
+  Antippen (oder Leertaste / Pfeil hoch): Kiki springt. In der Luft noch einmal antippen: Doppelsprung.
+  Hindernisse: Pfützen, Blumentöpfe, Gartenzwerge aus Teas Shop. Stößt Kiki an, stolpert sie kurz und rennt weiter (man kann nicht verlieren).
+  Sammeln: Schokolinsen (Punkte für diesen Lauf), Bonbons und selten Lollis (Währung der Kekswelt, gespeichert in
+  localStorage 'kekswelt-bonbons' und 'kekswelt-lollis', nach festem Zeitplan wie im Zwillen-Spiel).
+  Goldener Keks: Turbo! Kiki rennt mit Funken schneller, Hindernisse fliegen zur Seite (Schokolinsen muss man selbst einsammeln).
+  Etwa jede Minute ein Etappenziel mit Bogen und Konfetti; danach wird es etwas schneller.
+  Drei Tempo-Stufen unten links (1, 2, 3 Kekse). Kiki läuft in der gewählten Kleidung (Jeans oder Rock).
+  Keine Schrift im Spiel (nur Zahlen an den Zählern).
+-->
+<style>
+  :root { --lila: #7049b8; --mint: #2bb3b1; --text: #2b2340; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; color: var(--text); min-height: 100vh;
+         background: linear-gradient(180deg, #f5eefc 0%, #e3f6f4 100%); }
+  header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; }
+  header img { width: 48px; height: 48px; border-radius: 50%; border: 3px solid var(--mint); object-fit: cover; object-position: 50% 4%; background: #fff; }
+  h1 { margin: 0; font-size: 1.4rem; color: var(--lila); }
+  .rechts { margin-left: auto; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .sprache { display: flex; gap: 4px; }
+  .sprache button { border: 1px solid #ddd0ea; background: #fff; border-radius: 999px; padding: 5px 10px; font: inherit; font-weight: 700; cursor: pointer; }
+  .sprache button[aria-pressed="true"] { background: var(--lila); color: #fff; border-color: var(--lila); }
+  .knopf { font-weight: 700; font-size: .9rem; text-decoration: none; border-radius: 999px; padding: 7px 14px; background: var(--mint); color: #fff; }
+  .aussen { overflow-x: auto; padding: 0 14px 18px; }
+  .buehne { position: relative; width: 100%; min-width: 640px; max-width: 1250px; margin: 0 auto; aspect-ratio: 16 / 9;
+            border-radius: 18px; overflow: hidden; box-shadow: 0 0 0 4px #fff, 0 8px 26px rgba(112, 73, 184, .25); touch-action: none; user-select: none; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+  .stufen { position: absolute; left: 1.2%; bottom: 2%; display: flex; gap: .6vw; z-index: 2; }
+  .stufen button { width: clamp(40px, 4.6vw, 62px); aspect-ratio: 1; border-radius: 50%; border: 3px solid #fff; background: rgba(255, 255, 255, .75);
+                   cursor: pointer; padding: 0; display: grid; place-items: center; box-shadow: 0 3px 8px rgba(0, 0, 0, .25); }
+  .stufen button[aria-pressed="true"] { background: #ff6fb8; transform: scale(1.1); }
+  .stufen svg { width: 80%; height: 80%; pointer-events: none; }
+  .start { position: absolute; left: 50%; top: 50%; width: 15%; aspect-ratio: 1; transform: translate(-50%, -50%); border: 0; border-radius: 50%;
+           background: radial-gradient(circle at 35% 30%, #ff9fd0, #e0438f); box-shadow: 0 0 0 .5vw #fff, 0 10px 30px rgba(160, 30, 90, .45);
+           cursor: pointer; display: grid; place-items: center; z-index: 3; animation: puls 1.2s ease-in-out infinite; }
+  .start svg { width: 46%; margin-left: 8%; }
+  .start[hidden] { display: none; }
+  /* Spielwahl unter dem Start-Knopf: Spiel 1 (Lolli-Land) oder Spiel 2 (Kekswelt-Häuser) */
+  .spielwahl { position: absolute; left: 50%; top: 78%; transform: translateX(-50%); display: flex; gap: 2.4vw; z-index: 3; }
+  .spielwahl[hidden] { display: none; }
+  .spielwahl button { position: relative; width: clamp(64px, 8vw, 110px); aspect-ratio: 1; border-radius: 50%; border: 4px solid #fff; cursor: pointer; padding: 0;
+                      background: #fff8fc; box-shadow: 0 6px 16px rgba(0, 0, 0, .2); display: grid; place-items: center; transition: transform .15s; }
+  .spielwahl button svg { width: 64%; height: 64%; pointer-events: none; }
+  .spielwahl button span { position: absolute; right: -8%; top: -8%; width: 40%; aspect-ratio: 1; border-radius: 50%; background: #7049b8; color: #fff; border: 3px solid #fff;
+                           display: grid; place-items: center; font: 800 clamp(14px, 1.9vw, 24px)/1 "Segoe UI", system-ui, sans-serif; pointer-events: none; }
+  .spielwahl button[data-welt="0"] { background: radial-gradient(circle at 35% 30%, #fff, #ffc2dc); }
+  .spielwahl button[data-welt="1"] { background: radial-gradient(circle at 35% 30%, #fff, #ffe08a); border-radius: 30%; }
+  .spielwahl button[data-welt="2"] { background: radial-gradient(circle at 35% 30%, #fff, #b8e8a8); border-radius: 50% 50% 22% 22%; }
+  .spielwahl button[aria-pressed="true"] { border-color: #7049b8; transform: scale(1.15); box-shadow: 0 0 0 4px #ff6fb8, 0 8px 20px rgba(0, 0, 0, .25); }
+  /* Pause: runder Knopf unten rechts, zwei Striche (Pause) oder Dreieck (weiter) */
+  .pause { position: absolute; right: 1.2%; bottom: 2%; width: clamp(48px, 5.4vw, 72px); aspect-ratio: 1; border-radius: 50%; border: 3px solid #fff; z-index: 3;
+           background: radial-gradient(circle at 35% 30%, #b99cf0, #7049b8); box-shadow: 0 3px 8px rgba(0, 0, 0, .3); cursor: pointer; display: grid; place-items: center; padding: 0; }
+  .pause[hidden] { display: none; }
+  .pause svg { width: 44%; height: 44%; pointer-events: none; }
+  /* Lauf vorbei: Karte mit dem Ergebnis und Knopf für einen neuen Lauf */
+  .ende { position: absolute; inset: 0; z-index: 4; background: rgba(43, 35, 64, .45); display: none; place-items: center; }
+  .ende.zeigen { display: grid; }
+  .ende-karte { background: #fff8fc; border: 5px solid #ff9fd0; border-radius: 28px; padding: 2.2% 4%; display: grid; justify-items: center; gap: 1.2vw;
+                box-shadow: 0 12px 30px rgba(0, 0, 0, .3); animation: aufpoppen .5s cubic-bezier(.3, 1.6, .5, 1); }
+  .ende-zeile { display: flex; align-items: center; gap: 1.2vw; font: 800 clamp(26px, 4vw, 54px)/1 "Segoe UI", system-ui, sans-serif; color: #7049b8; }
+  .ende-zeile svg { width: clamp(34px, 4.5vw, 60px); height: clamp(34px, 4.5vw, 60px); }
+  .ende-karte img { height: clamp(90px, 14vw, 190px); }
+  .nochmal { width: clamp(64px, 8vw, 104px); aspect-ratio: 1; border-radius: 50%; border: 4px solid #fff; cursor: pointer; padding: 0; display: grid; place-items: center;
+             background: radial-gradient(circle at 35% 30%, #ff9fd0, #e0438f); box-shadow: 0 6px 16px rgba(160, 30, 90, .4); animation: puls2 1.2s ease-in-out infinite; }
+  .nochmal svg { width: 46%; height: 46%; pointer-events: none; }
+  .nochmal { position: relative; }
+  .nochmal span { position: absolute; right: -10%; top: -10%; width: 42%; aspect-ratio: 1; border-radius: 50%; background: #7049b8; color: #fff; border: 3px solid #fff;
+                  display: grid; place-items: center; font: 800 clamp(14px, 2vw, 24px)/1 "Segoe UI", system-ui, sans-serif; pointer-events: none; }
+  @keyframes aufpoppen { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes puls2 { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+  .pausiert-hg { position: absolute; inset: 0; background: rgba(43, 35, 64, .35); z-index: 2; display: none; }
+  .pausiert-hg.zeigen { display: block; }
+  @keyframes puls { 0%, 100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.08); } }
+</style>
+</head>
+<body>
+
+<header>
+  <img src="bilder/kiki-laeuft.webp" alt="">
+  <h1 id="titel">Kikis Keksparcours</h1>
+  <div class="rechts">
+    <div class="sprache" role="group" id="sprachgruppe">
+      <button data-sprache="de">DE</button><button data-sprache="en">EN</button><button data-sprache="el">ΕΛ</button>
+    </div>
+    <a class="knopf" id="zurueck" href="#" hidden style="display:none">Zurück in den Garten</a>
+  </div>
+</header>
+
+<div class="aussen">
+  <div class="buehne" id="buehne">
+    <canvas id="leinwand" role="img"></canvas>
+    <div class="spielwahl" id="spielwahl">
+      <button data-welt="0" aria-pressed="true"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="18.5" y="20" width="3" height="18" fill="#c9b6e8"/><circle cx="20" cy="15" r="12" fill="#ff6fb8"/><path d="M20 15 m-7 0 a7 7 0 1 1 7 7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg><span>1</span></button>
+      <button data-welt="1" aria-pressed="false"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 19 L20 7 L34 19 Z" fill="#a0522d"/><rect x="9" y="18" width="22" height="17" fill="#f2cf8f"/><rect x="17" y="24" width="7" height="11" rx="3" fill="#8a5a3c"/><rect x="11.5" y="21" width="4.5" height="4.5" fill="#ffd23f"/><rect x="25" y="21" width="4.5" height="4.5" fill="#ffd23f"/></svg><span>2</span></button>
+      <button data-welt="2" aria-pressed="false"><svg viewBox="0 0 40 40" aria-hidden="true"><ellipse cx="20" cy="22" rx="13" ry="12" fill="#fff" stroke="#3a3542" stroke-width="1.2"/><ellipse cx="14" cy="18" rx="4" ry="3" fill="#3a3542"/><ellipse cx="26" cy="15" rx="3" ry="2.5" fill="#3a3542"/><ellipse cx="20" cy="29" rx="8" ry="5" fill="#ffc2d4"/><circle cx="17" cy="29" r="1.2" fill="#3a3542"/><circle cx="23" cy="29" r="1.2" fill="#3a3542"/><circle cx="15" cy="21" r="1.6" fill="#3a3542"/><circle cx="25" cy="21" r="1.6" fill="#3a3542"/><path d="M8 12 L5 6 L11 10 Z M32 12 L35 6 L29 10 Z" fill="#f2cf8f"/></svg><span>3</span></button>
+    </div>
+    <button class="start" id="start"><svg viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0 L10 6 L0 12 Z" fill="#fff"/></svg></button>
+    <div class="stufen" role="group" id="stufen"></div>
+    <div class="pausiert-hg" id="pausiertHg"></div>
+    <div class="ende" id="ende">
+      <div class="ende-karte">
+        <img src="bilder/kiki2-gehen/schritt-3.webp" alt="">
+        <div class="ende-zeile" id="endeLinsen"><svg viewBox="0 0 40 40" aria-hidden="true"><ellipse cx="20" cy="20" rx="16" ry="14" fill="#ff4f8b"/><ellipse cx="15" cy="15" rx="5" ry="3" fill="#fff" opacity=".7" transform="rotate(-25 15 15)"/></svg><span>0</span></div>
+        
+        <button class="nochmal" id="nochmal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h14M12 5l7 7-7 7" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="naechsteNr"></span></button>
+      </div>
+    </div>
+    <button class="pause" id="pause" hidden><svg viewBox="0 0 10 10" id="pauseBild" aria-hidden="true"><rect x="1.5" y="1" width="2.6" height="8" rx=".8" fill="#fff"/><rect x="5.9" y="1" width="2.6" height="8" rx=".8" fill="#fff"/></svg></button>
+  </div>
+</div>
+
+<script>
+// ---------- Sprache (nur Überschrift, Knöpfe und unsichtbare Beschriftungen) ----------
+const TEXTE = {
+  de: { titel: 'Kikis Keksparcours', zurueck: 'Zurück in den Garten', sprache: 'Sprache', start: 'Loslaufen', wahl: 'Spiel', nochmal: 'Zum nächsten Spiel', ergebnis: 'Geschafft! Gesammelte Schokolinsen und nächstes Spiel', pause: 'Pause', weiter: 'Weiterlaufen', stufen: 'Tempo', stufe: 'Stufe',
+        spiel: 'Spielfeld: Kiki rennt auf dem Keksweg. Tippe, damit sie springt, zweimal für einen Doppelsprung. Sammle Schokolinsen, Bonbons und Lollis.' },
+  en: { titel: 'Kiki’s Cookie Run', zurueck: 'Back to the garden', sprache: 'Language', start: 'Start running', wahl: 'Game', nochmal: 'To the next game', ergebnis: 'Well done! Chocolate buttons collected and next game', pause: 'Pause', weiter: 'Keep running', stufen: 'Speed', stufe: 'Level',
+        spiel: 'Game: Kiki runs along the cookie path. Tap to jump, twice for a double jump. Collect chocolate buttons, sweets and lollipops.' },
+  el: { titel: 'Το τρέξιμο της Κίκι', zurueck: 'Πίσω στον κήπο', sprache: 'Γλώσσα', start: 'Ξεκίνα να τρέχεις', wahl: 'Παιχνίδι', nochmal: 'Στο επόμενο παιχνίδι', ergebnis: 'Τα κατάφερες! Σοκοφρετάκια και επόμενο παιχνίδι', pause: 'Παύση', weiter: 'Συνέχισε να τρέχεις', stufen: 'Ταχύτητα', stufe: 'Επίπεδο',
+        spiel: 'Παιχνίδι: η Κίκι τρέχει στο μπισκοτένιο μονοπάτι. Πάτα για να πηδήξει, δύο φορές για διπλό άλμα. Μάζεψε σοκοφρετάκια, καραμέλες και γλειφιτζούρια.' },
+};
+let sprache = localStorage.getItem('kekswelt-sprache') || 'de';
+function texteSetzen() {
+  const t = TEXTE[sprache];
+  document.documentElement.lang = sprache;
+  document.title = t.titel + ' · Kikis Kekswelt';
+  document.getElementById('titel').textContent = t.titel;
+  document.getElementById('zurueck').textContent = t.zurueck;
+  document.getElementById('sprachgruppe').setAttribute('aria-label', t.sprache);
+  document.getElementById('leinwand').setAttribute('aria-label', t.spiel);
+  document.getElementById('start').setAttribute('aria-label', t.start);
+  document.getElementById('spielwahl').setAttribute('aria-label', t.wahl); document.getElementById('spielwahl').setAttribute('role', 'group');
+  document.querySelectorAll('[data-welt]').forEach((b) => b.setAttribute('aria-label', t.wahl + ' ' + (+b.dataset.welt + 1)));
+  document.getElementById('nochmal').setAttribute('aria-label', t.nochmal);
+  document.querySelector('.ende-karte').setAttribute('aria-label', t.ergebnis); document.querySelector('.ende-karte').setAttribute('role', 'dialog');
+  document.getElementById('pause').setAttribute('aria-label', typeof pausiert !== 'undefined' && pausiert ? t.weiter : t.pause);
+  document.getElementById('stufen').setAttribute('aria-label', t.stufen);
+  document.querySelectorAll('[data-stufe]').forEach((b) => b.setAttribute('aria-label', t.stufe + ' ' + b.dataset.stufe));
+  document.querySelectorAll('[data-sprache]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.sprache === sprache));
+}
+document.getElementById('sprachgruppe').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-sprache]'); if (!b) return;
+  sprache = b.dataset.sprache; localStorage.setItem('kekswelt-sprache', sprache); texteSetzen();
+});
+
+// Tempo-Knöpfe: 1, 2 oder 3 kleine Kekse
+const kekschen = (x) => `<circle cx="${x}" cy="12" r="4.6" fill="#e9b872" stroke="#b9853f" stroke-width="1"/><circle cx="${x - 1.5}" cy="11" r=".9" fill="#5b3420"/><circle cx="${x + 1.6}" cy="13" r=".9" fill="#5b3420"/>`;
+document.getElementById('stufen').innerHTML = [[12], [7.5, 16.5], [4.5, 12, 19.5]]
+  .map((xs, i) => `<button data-stufe="${i + 1}"><svg viewBox="0 0 24 24">${xs.map(kekschen).join('')}</svg></button>`).join('');
+texteSetzen();
+
+// ---------- Töne (selbst erzeugt) ----------
+let ton = null;
+function tonAn() { if (!ton) { try { ton = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ton = null; } } }
+function klang(freq, dauer, art = 'sine', laut = .14, ende = null, start = 0) {
+  if (!ton) return;
+  const t = ton.currentTime + start, o = ton.createOscillator(), g = ton.createGain();
+  o.type = art; o.frequency.setValueAtTime(freq, t);
+  if (ende) o.frequency.exponentialRampToValueAtTime(ende, t + dauer);
+  g.gain.setValueAtTime(laut, t); g.gain.exponentialRampToValueAtTime(.001, t + dauer);
+  o.connect(g).connect(ton.destination); o.start(t); o.stop(t + dauer + .02);
+}
+const hopp = () => klang(380, .18, 'triangle', .12, 760);
+const hopp2 = () => klang(560, .16, 'triangle', .12, 1100);
+let linsenTon = 0;
+const linse = () => { klang(1200 + (linsenTon++ % 6) * 90, .06, 'sine', .06); };
+const bling = () => { klang(1568, .12, 'sine', .1); klang(2093, .15, 'sine', .08, null, .05); };
+const plumps = () => { klang(160, .2, 'sine', .2, 80); klang(300, .12, 'triangle', .06, 150, .05); };
+const turboTon = () => [523, 659, 784, 1047, 1319].forEach((f, i) => klang(f, .16, 'square', .05, null, i * .05));
+const fanfare = () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => klang(f, .28, 'triangle', .12, null, i * .1));
+
+// ---------- Bilder ----------
+const W = 1600, H = 900, BODEN = 760;   // Oberkante des Kekswegs
+const lade = (src) => { const i = new Image(); i.src = src; return i; };
+// Im Parcours rennt Kiki immer mit den Rennbildern im Rock: die zeigen echtes Rennen (Teas Wunsch)
+const ORDNER = 'kiki2-rennen';
+const kikiBilder = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => lade(`bilder/${ORDNER}/schritt-${n}.webp`));
+const ZWERGE = ['zwerg-giesskanne', 'zwergin-blumentopf', 'zwerg-gemuese'].map((n) => lade(`bilder/shop/einzeln/${n}.webp`));
+const TOEPFE = ['hortensie-topf', 'bogenhanf', 'monstera'].map((n) => lade(`bilder/shop/einzeln/${n}.webp`));
+
+// ---------- Spielfeld ----------
+const buehne = document.getElementById('buehne');
+const leinwand = document.getElementById('leinwand');
+const g = leinwand.getContext('2d');
+let massstab = 1;
+function groesse() {
+  const r = buehne.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  leinwand.width = Math.round(r.width * dpr); leinwand.height = Math.round(r.height * dpr);
+  massstab = leinwand.width / W;
+}
+addEventListener('resize', groesse); groesse();
+
+// Stufen
+let stufe = 1;   // jeder Lauf beginnt auf Stufe 1 (wird nicht gespeichert)
+const STUFE_TEMPO = [0, 470, 720, 1000];
+// Stufen unterscheiden sich deutlich: Abstand der Hindernisse, Schokoräder, Doppelhindernisse
+const STUFE_ABSTAND = [0, [700, 1150], [520, 900], [400, 720]];
+const STUFE_DOPPEL = [0, .08, .22, .38];   // Grundtempo in Bildpunkten pro Sekunde
+function stufeSetzen(n) {
+  stufe = n;
+  document.querySelectorAll('[data-stufe]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.stufe === n));
+}
+document.getElementById('stufen').addEventListener('click', (e) => { const b = e.target.closest('[data-stufe]'); if (b) { tonAn(); stufeSetzen(+b.dataset.stufe); bling(); } });
+document.getElementById('stufen').addEventListener('pointerdown', (e) => e.stopPropagation());
+stufeSetzen(stufe);
+
+// Währung (gemeinsam mit dem Zwillen-Spiel)
+let bonbons = +(localStorage.getItem('kekswelt-bonbons') || 0);
+let lollis = +(localStorage.getItem('kekswelt-lollis') || 0);
+
+// ---------- Zustand ----------
+const KIKI_X = 330, KIKI_H = 230, KIKI_B = KIKI_H * 371 / 419;
+let laeuft = false, zeit = 0, weg = 0, tempo = 0, bonusTempo = 0;
+let kiki = { y: BODEN, vy: 0, sprung: 0, stolper: 0, bild: 0, bildZeit: 0 };
+let laufBonbons = 0, laufLollis = 0;   // nur was in diesem Lauf gesammelt wurde, kann man beim Stolpern wieder verlieren
+let welt = 0, weltBlend = 1;   // nach Stufe 3 beginnt eine neue Welt (abwechselnd Lolli-Land und Kekswelt-Häuser)
+const HAUS_BILDER = ['schoko-haus', 'villa', 'baumhaus', 'cafe-kruemelchen', 'erdbeer-haus', 'flieder-haus', 'keks-haus', 'lolli-haus', 'regenbogen-haus']
+  .map((n) => { const b = new Image(); b.src = 'bilder/parcours-haeuser/' + n + '.webp'; return b; });
+let linsen = 0, etappe = 0, naechsteEtappe = 3600 * 6;   // erstes Ziel nach etwa einer Minute
+let herzen = 3, aus = false, herzBlink = 0;   // 3 Herzen; alle weg = Lauf vorbei
+let turbo = 0, serie = 0, beat = 0, beatZeit = 0, wackeln = 0;
+const dinge = [];       // Hindernisse und Sammelsachen in der Welt (x in Weltkoordinaten)
+// Gelände: Keks-Mauer (3 Stufen hoch, oben entlang, 3 Stufen runter) und Schokobach (drüberspringen, sonst Platsch)
+const gelaende = [];
+const STUFE_H = 58, STUFE_B = 80;
+let naechstesGelaende = 2600;
+function bodenAn(wx) {
+  for (const t of gelaende) {
+    if (wx < t.x || wx > t.x + t.lang) continue;
+    if (t.art === 'bach') return BODEN + 70;
+    if (t.art === 'balken' || t.art === 'heuwagen') return kiki.y <= BODEN - BALKEN_H + 25 ? BODEN - BALKEN_H : BODEN;   // oben drauf nur, wenn man hinaufgesprungen ist
+    const rein = wx - t.x, raus = t.x + t.lang - wx;
+    const stufen = Math.min(t.stufen, Math.floor(Math.min(rein, raus) / STUFE_B) + 1);
+    return BODEN - stufen * STUFE_H;
+  }
+  return BODEN;
+}
+const BALKEN_H = 140;   // Höhe des Schwebebalkens
+const imGelaende = (x, rand = 160) => gelaende.some((t) => x > t.x - rand && x < t.x + t.lang + rand);
+const funken = [], konfetti = [], flieger = [];
+let naechstesHindernis = 1400, naechsteLinsen = 900, naechstesExtra = 2000;
+const faellig = { bonbon: 12, lolli: 110, keks: 25, herz: 45 };
+const ABSTAND = { bonbon: [10, 16], lolli: [120, 180], keks: [35, 55], herz: [50, 75] };
+const zaehlerHuepf = { linse: 0, bonbon: 0, lolli: 0 };
+
+// ---------- Steuerung ----------
+function springen() {
+  tonAn();
+  if (!laeuft || pausiert || aus) return;
+  if (kiki.sprung === 0) { kiki.vy = -1150; kiki.sprung = 1; hopp(); }
+  else if (kiki.sprung === 1) { kiki.vy = -1000; kiki.sprung = 2; hopp2(); for (let i = 0; i < 10; i++) funken.push(funke(KIKI_X, kiki.y - 20, '#ffffff')); }
+}
+leinwand.addEventListener('pointerdown', springen);
+addEventListener('keydown', (e) => {
+  if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) { e.preventDefault(); if (!laeuft) starten(); else springen(); }
+});
+var pausiert = false;   // var: texteSetzen fragt es schon vor dieser Zeile ab
+function starten() {
+  tonAn(); laeuft = true; document.getElementById('start').hidden = true; document.getElementById('spielwahl').hidden = true;   // kein Pause-Knopf mehr im Bild (Pause nur mit P/Esc oder beim Fensterwechsel)
+}
+function pauseUmschalten() {
+  if (!laeuft) return;
+  pausiert = !pausiert;
+  document.getElementById('pausiertHg').classList.toggle('zeigen', pausiert);
+  document.getElementById('pauseBild').innerHTML = pausiert
+    ? '<path d="M2.5 1 L9 5 L2.5 9 Z" fill="#fff"/>'
+    : '<rect x="1.5" y="1" width="2.6" height="8" rx=".8" fill="#fff"/><rect x="5.9" y="1" width="2.6" height="8" rx=".8" fill="#fff"/>';
+  texteSetzen();
+}
+document.getElementById('pause').addEventListener('click', pauseUmschalten);
+document.getElementById('pause').addEventListener('pointerdown', (e) => e.stopPropagation());
+addEventListener('keydown', (e) => { if (e.code === 'KeyP' || e.code === 'Escape') pauseUmschalten(); });
+// Wechselt man das Fenster, macht das Spiel von selbst Pause
+document.addEventListener('visibilitychange', () => { if (document.hidden && laeuft && !pausiert) pauseUmschalten(); });
+document.getElementById('start').addEventListener('click', starten);
+
+// ---------- Welt erzeugen ----------
+const zufall = (a, b) => a + Math.random() * (b - a);
+function hindernisSetzen(x) {
+  if (imGelaende(x, 520)) return;   // vor und hinter Mauer und Bach immer freier Weg zum Anlaufen und Landen
+  if (!hindernisSetzen.doppel && dinge.some((d) => (d.art === 'trampolin' || d.art === 'ballon') && Math.abs(d.x - x) < 450)) return;   // nie auf oder direkt neben das Trampolin
+  const z = Math.random();
+  const extra = Math.random();
+  // Springseil und Traktorreifen gibt es erst ab Spiel 2 (Spiel 1 bleibt, wie es war)
+  if (welt >= 1 && !hindernisSetzen.doppel && extra < .14) { dinge.push({ art: 'seil', x, b: 180, h: 0, phase: Math.random() * 6 }); return; }      // Springseil, das sich dreht
+  if (welt >= 1 && !hindernisSetzen.doppel && extra < .28) { dinge.push({ art: 'reifen', x, b: 150, h: 150, dreh: 0 }); return; }                  // großer Traktorreifen
+  const hof = welt % 3 === 2;
+  if (z < [0, .08, .22, .32][stufe] && etappe + stufe > 1) dinge.push(hof ? { art: 'huhn', x, b: 70, h: 70, t: Math.random() * 6 } : { art: 'rad', x, b: 96, h: 96, dreh: 0 });   // rollt (oder läuft) Kiki entgegen
+  else if (hof && z < .42) dinge.push({ art: 'pfuetze', x, b: zufall(110, 170), h: 18, matsch: true });
+  else if (hof && z < .72) dinge.push({ art: 'heuballen', x, b: 118, h: 118 });              // runder Heuballen
+  else if (hof) dinge.push({ art: 'heustapel', x, b: 130, h: 104 });                         // zwei eckige Heuballen übereinander
+  else if (z < .42) dinge.push({ art: 'pfuetze', x, b: zufall(110, 170), h: 18 });
+  else if (welt % 3 === 1 && z < .72) dinge.push({ art: 'karamell', x, b: 150, h: 64, farbe: Math.floor(Math.random() * 3) });   // dicke Karamellbonbons
+  else if (welt % 3 === 1) dinge.push({ art: 'marsh', x, b: 104, h: 104, farbe: Math.floor(Math.random() * 2) });                // runde Marshmallows
+  else if (z < .62) { const bild = TOEPFE[Math.floor(Math.random() * TOEPFE.length)]; dinge.push({ art: 'topf', x, bild, b: 92, h: 110 }); }
+  else { const bild = ZWERGE[Math.floor(Math.random() * ZWERGE.length)]; dinge.push({ art: 'zwerg', x, bild, b: 104, h: 124 }); }
+  // manchmal gleich zwei hintereinander: Doppelsprung!
+  if (Math.random() < STUFE_DOPPEL[stufe] && !hindernisSetzen.doppel) { hindernisSetzen.doppel = true; hindernisSetzen(x + 140); hindernisSetzen.doppel = false; return; }
+  // über manchen Hindernissen ein Bogen aus Schokolinsen (zeigt den Sprung)
+  // über manchen Hindernissen eine einzelne Schokolinse ganz oben im Sprung
+  if (Math.random() < .5) dinge.push({ art: 'linse', x, y: BODEN - zufall(300, 360), farbe: Math.floor(Math.random() * 7) });
+}
+function gelaendeSetzen(x) {
+  // Hindernisse, die schon zu nah davor oder dahinter liegen, wieder wegnehmen
+  const lang0 = 1400;
+  for (let i = dinge.length - 1; i >= 0; i--) { const d = dinge[i]; if (['pfuetze', 'topf', 'zwerg', 'rad', 'karamell', 'marsh', 'seil', 'reifen', 'huhn', 'heuballen', 'heustapel', 'trampolin', 'ballon'].includes(d.art) && d.x > x - 520 && d.x < x + lang0 + 520) dinge.splice(i, 1); }
+  const wahl = Math.random();
+  if (welt >= 1 && wahl > .4 && wahl < .72) {   // Schwebebalken erst ab Spiel 2
+    // Schwebebalken wie beim Turnen: hinaufspringen und drüberlaufen, oben liegen Schokolinsen
+    const lang = zufall(520, 760);
+    gelaende.push({ art: welt % 3 === 2 ? 'heuwagen' : 'balken', x, lang });   // auf dem Bauernhof ist es ein Heuwagen
+    for (let i = 0; i < 3; i++) dinge.push({ art: 'linse', x: x + lang * (.3 + i * .2), y: BODEN - BALKEN_H - 90, farbe: i + 1 });
+  } else if (wahl <= (welt >= 1 ? .4 : .55)) {   // in Spiel 1 wie vorher: Mauer oder Schokobach
+    const stufen = 3, oben = zufall(300, 520), lang = stufen * STUFE_B * 2 + oben;
+    gelaende.push({ art: 'mauer', x, stufen, lang });
+    // oben auf der Mauer liegen Schokolinsen und manchmal ein Bonbon
+    for (let i = 0; i < 2; i++) dinge.push({ art: 'linse', x: x + stufen * STUFE_B + oben / 2 - 25 + i * 50, y: BODEN - stufen * STUFE_H - 300, farbe: i + 2 });
+  } else {
+    const lang = zufall(170, 240);
+    gelaende.push({ art: 'bach', x, lang });
+    dinge.push({ art: 'linse', x: x + lang / 2, y: BODEN - 320, farbe: 4 });
+  }
+}
+// Extras zwischendurch: Ballon zum Anspringen (Konfetti und Schokolinsen-Regen) oder Marshmallow-Trampolin (Riesensprung)
+const BALLON_FARBEN = [['#ff8a9a', '#e63950'], ['#ffe08a', '#f2b531'], ['#9fd4ff', '#2f8ee0'], ['#ffc2e6', '#ff6fb8'], ['#d9c2ff', '#9a6bf0']];
+function extraSetzen(x) {
+  if (imGelaende(x, 520) || dinge.some((d) => ['pfuetze', 'topf', 'zwerg', 'rad', 'karamell', 'marsh', 'seil', 'reifen', 'huhn', 'heuballen', 'heustapel'].includes(d.art) && Math.abs(d.x - x) < 260)) return;
+  if (Math.random() < .6) {
+    const n = Math.random() < .3 ? 3 : 1;
+    for (let i = 0; i < n; i++) dinge.push({ art: 'ballon', x: x + i * 110, y: BODEN - zufall(330, 440), farbe: BALLON_FARBEN[Math.floor(Math.random() * BALLON_FARBEN.length)], phase: Math.random() * 6 });
+  } else {
+    dinge.push({ art: 'trampolin', x });
+    for (let i = 0; i < 3; i++) dinge.push({ art: 'linse', x: x + 140 + i * 60, y: BODEN - 560 - i * 20, farbe: i });
+  }
+}
+const ploppTon = () => { klang(700, .07, 'triangle', .14, 200); klang(1400, .1, 'sine', .06, null, .03); };
+const boing = () => klang(180, .35, 'sine', .2, 720);
+function linsenReihe(x) {
+  if (imGelaende(x, 60)) return;
+  // wieder viele Schokolinsen (wie am Anfang): mal eine Reihe in Laufhöhe, mal ein Bogen zum Hineinspringen
+  const f = Math.floor(Math.random() * 7);
+  if (Math.random() < .5) {
+    const n = 4 + Math.floor(Math.random() * 3), y = BODEN - zufall(110, 160);
+    for (let i = 0; i < n; i++) dinge.push({ art: 'linse', x: x + i * 55, y, farbe: f + i });
+  } else {
+    const n = 5;
+    for (let i = 0; i < n; i++) dinge.push({ art: 'linse', x: x + i * 60, y: BODEN - 160 - Math.sin(i / (n - 1) * Math.PI) * 180, farbe: f + i });
+  }
+}
+function sonderSetzen(art, x) {
+  const y = art === 'lolli' ? BODEN - 360 : art === 'keks' ? BODEN - 280 : art === 'herz' ? BODEN - 380 : BODEN - zufall(290, 380);
+  dinge.push({ art, x, y });
+}
+
+// ---------- Ablauf ----------
+let letzte = performance.now();
+function schritt(jetzt) {
+  const dt = Math.min(.05, (jetzt - letzte) / 1000); letzte = jetzt;
+  if (!pausiert && !aus) { himmelBewegen(dt); weltBlend = Math.min(1, weltBlend + dt / 2); }
+  if (laeuft && !pausiert && !aus) aktualisieren(dt);
+  else zeit += dt;
+  zeichnen();
+  requestAnimationFrame(schritt);
+}
+function aktualisieren(dt) {
+  zeit += dt;
+  // Tempo: Stufe, Etappen, Turbo; nach dem Stolpern kurz langsamer
+  const ziel = STUFE_TEMPO[stufe] * (1 + Math.min(etappe, 8) * .06) * (turbo > 0 ? 1.55 : 1) ; // beim Stolpern wird Kiki nicht langsamer
+  tempo += (ziel - tempo) * Math.min(1, dt * 3);
+  weg += tempo * dt;
+
+  // Kiki: Sprung und Schwerkraft
+  const boden = bodenAn(weg + KIKI_X);
+  // Stufen läuft Kiki von selbst hoch; geht es runter, fällt sie kurz
+  if (!kiki.sprung && boden < kiki.y && kiki.y - boden <= STUFE_H + 20) { kiki.y = boden; kiki.vy = 0; }
+  kiki.vy += 3000 * dt; kiki.y += kiki.vy * dt;
+  if (kiki.y >= boden) {
+    if (kiki.vy > 200 && kiki.y - kiki.vy * dt < boden - 4) for (let i = 0; i < 6; i++) funken.push(funke(KIKI_X + zufall(-30, 30), boden, '#f3d9a6'));
+    kiki.y = boden; kiki.vy = 0; kiki.sprung = 0;
+  } else if (kiki.y < boden - 2 && !kiki.sprung) kiki.sprung = 1;
+  // Am Schwebebalken muss man hinaufspringen; wer unten dagegen läuft, stolpert und wird hinaufgeschubst
+  const balken = gelaende.find((t) => (t.art === 'balken' || t.art === 'heuwagen') && weg + KIKI_X > t.x && weg + KIKI_X < t.x + 60);
+  if (balken && kiki.y > BODEN - BALKEN_H + 25 && kiki.stolper <= 0) { missgeschick('balken'); kiki.vy = -1100; kiki.sprung = 1; }
+  // Platsch in den Schokobach: Konsequenz, sie verliert Schokolinsen und wird langsamer
+  const imBach = boden === BODEN + 70;
+  if (imBach && kiki.y >= boden - 1 && !kiki.platsch) { kiki.platsch = true; missgeschick('bach'); }
+  if (!imBach) kiki.platsch = false;
+  kiki.bildZeit += dt * Math.min(1.6, tempo / 520);
+  if (kiki.bildZeit > .09) { kiki.bildZeit = 0; kiki.bild = (kiki.bild + 1) % 8; }
+  kiki.stolper = Math.max(0, kiki.stolper - dt);
+  turbo = Math.max(0, turbo - dt);
+  if (turbo > 0 && Math.random() < .6) funken.push(funke(KIKI_X - 40, kiki.y - zufall(20, 160), ['#ffd23f', '#ff6fb8', '#fff'][Math.floor(Math.random() * 3)]));
+
+  // neue Dinge vor Kiki (rechts außerhalb des Bildes)
+  const rechts = weg + W + 200;
+  if (rechts > naechstesGelaende) { gelaendeSetzen(naechstesGelaende); const t = gelaende[gelaende.length - 1];
+    naechstesGelaende = t.x + t.lang + zufall(1600, 2800); if (naechstesHindernis < t.x + t.lang + 520) naechstesHindernis = t.x + t.lang + 520; if (naechstesExtra < t.x + t.lang + 520) naechstesExtra = t.x + t.lang + 520; }
+  for (let i = gelaende.length - 1; i >= 0; i--) if (gelaende[i].x + gelaende[i].lang < weg - 400) gelaende.splice(i, 1);
+  if (rechts > naechstesExtra) { extraSetzen(naechstesExtra); naechstesExtra += zufall(1100, 1900); }
+  if (rechts > naechstesHindernis) { hindernisSetzen(naechstesHindernis); naechstesHindernis += zufall(...STUFE_ABSTAND[stufe]) * Math.max(1, tempo / STUFE_TEMPO[stufe]); }
+  if (rechts > naechsteLinsen) { if (!dinge.some((d) => d.art !== 'linse' && Math.abs(d.x - naechsteLinsen) < 300)) linsenReihe(naechsteLinsen); naechsteLinsen += zufall(420, 700); }
+  for (const art of ['bonbon', 'lolli', 'keks', 'herz']) {
+    if (art === 'herz') continue;   // keine Herzen mehr
+    if (zeit >= faellig[art] && !dinge.some((d) => d.art === art)) { sonderSetzen(art, rechts); faellig[art] = zeit + zufall(...ABSTAND[art]); }
+  }
+  if (rechts > naechsteEtappe && !dinge.some((d) => d.art === 'ziel')) { dinge.push({ art: 'ziel', x: naechsteEtappe, nr: etappe }); }
+
+  // rollende Riesenkekse kommen Kiki entgegen
+  dinge.forEach((d) => { if (d.art === 'huhn') { d.t += dt; if (d.wegfliegen === undefined) d.x -= 170 * dt; else d.wegfliegen += dt; }
+    if (d.art === 'rad' && d.wegfliegen === undefined) { d.x -= 260 * dt; d.dreh -= dt * (tempo + 260) / 48; } });
+  // Rhythmus: Trommel im Takt, wird mit dem Tempo schneller
+  beatZeit -= dt;
+  if (beatZeit <= 0) { const bpm = 100 + tempo / 9 + (turbo > 0 ? 30 : 0); beatZeit += 60 / bpm; beat++;
+    if (beat % 2 === 0) klang(110, .12, 'sine', .16, 50); else klang(4000, .03, 'square', .015);
+    if (beat % 8 === 4) klang(220, .1, 'triangle', .05, 180); }
+  wackeln = Math.max(0, wackeln - dt * 2.5);
+  // Berührungen
+  const kx = weg + KIKI_X;
+  for (let i = dinge.length - 1; i >= 0; i--) {
+    const d = dinge[i];
+    if (d.x < weg - 300) { if (['bonbon', 'lolli', 'keks', 'herz'].includes(d.art)) faellig[d.art] = Math.min(faellig[d.art], zeit + 3); dinge.splice(i, 1); continue; }
+    // Turbo: Schokolinsen fliegen von selbst zu Kiki
+    const dx = d.x - kx;
+    if (d.fall) { d.vy += 1500 * dt; d.y += d.vy * dt; if (d.y >= BODEN - 50) { d.y = BODEN - 50; d.fall = false; } }
+    if (d.art === 'ballon') {
+      if (Math.abs(dx) < 70 && d.y > kiki.y - KIKI_H - 60 && d.y < kiki.y) {
+        dinge.splice(i, 1); ploppTon(); konfettiRegen(d.x - weg, d.y, 70);
+        for (let k = 0; k < 3; k++) dinge.push({ art: 'linse', x: d.x + 120 + k * 70, y: d.y, vy: -200, fall: true, farbe: k });
+      }
+      continue;
+    }
+    if (d.art === 'trampolin') {
+      if (Math.abs(dx) < 70 && kiki.y >= BODEN - 30 && !d.benutzt) { d.benutzt = .5; kiki.vy = -1750; kiki.sprung = 1; boing(); for (let k = 0; k < 12; k++) funken.push(funke(KIKI_X, BODEN, '#ffd6e7')); }
+      if (d.benutzt) d.benutzt = Math.max(0, d.benutzt - dt) || undefined;
+      continue;
+    }
+    if (d.art === 'linse' || d.art === 'bonbon' || d.art === 'lolli' || d.art === 'keks' || d.art === 'herz') {
+      if (Math.abs(dx) < 60 && d.y > kiki.y - KIKI_H - 30 && d.y < kiki.y + 20) {
+        dinge.splice(i, 1);
+        if (d.art === 'linse') { linsen++; linse(); zaehlerHuepf.linse = 1; serie++;
+          // 25 Schokolinsen ohne Stolpern: Feuer-Turbo von selbst
+          if (serie >= 25) { serie = 0; turbo = 4; turboTon(); for (let k = 0; k < 30; k++) funken.push(funke(KIKI_X, kiki.y - 100, '#ff8a3d')); } }
+        else if (d.art === 'herz') { herzen = Math.min(3, herzen + 1); herzBlink = 1; bling(); }
+        else if (d.art === 'keks') { turbo = 6; turboTon(); for (let k = 0; k < 30; k++) funken.push(funke(KIKI_X, kiki.y - 100, '#ffd23f')); }
+        else { flieger.push({ art: d.art, x: d.x - weg, y: d.y, t: 0 }); bling(); }
+      }
+    } else if (d.art === 'ziel') {
+      if (dx < 0 && !d.erreicht) { d.erreicht = true; etappe++;
+        // nach jedem Ziel eine Stufe schneller; nach Stufe 3 beginnt eine neue Welt wieder auf Stufe 1, mit vollen Herzen
+        if (stufe < 3) stufeSetzen(stufe + 1); else setTimeout(spielGeschafft, 1400);   // nach Stufe 3: dieses Spiel ist geschafft
+        herzen = 3; naechsteEtappe = d.x + 3600 * (6 + Math.min(etappe, 4)); fanfare();
+        for (let k = 0; k < 5; k++) setTimeout(() => konfettiRegen(zufall(200, 1400), -20, 80), k * 200); }
+    } else if (d.art === 'seil') {
+      // Springseil: nur wenn es unten ist und Kiki am Boden steht, verfängt sie sich
+      const unten = Math.cos(zeit * 5.5 + d.phase) > .55;
+      if (!d.getroffen && Math.abs(dx) < 60 && unten && kiki.y > BODEN - 40 && kiki.stolper <= 0 && turbo <= 0) { d.getroffen = true; missgeschick('seil'); }
+    } else if (!d.getroffen && kiki.stolper <= 0 && turbo <= 0) {
+      // Hindernis: Kiki stolpert kurz und rennt weiter
+      const breit = d.b / 2 - 20;
+      if (Math.abs(dx) < breit + 20 && kiki.y > BODEN - d.h + 15) { d.getroffen = true; missgeschick(d.art); if (['topf', 'zwerg', 'karamell', 'marsh', 'reifen', 'heuballen', 'heustapel'].includes(d.art)) d.purzeln = 0;
+        if (d.art === 'rad' || d.art === 'huhn') d.wegfliegen = 0;
+        if (d.art === 'pfuetze') for (let k = 0; k < 14; k++) funken.push(funke(KIKI_X, BODEN, '#7fc8ff')); }
+    } else if (turbo > 0 && d.art !== 'pfuetze' && !d.getroffen && Math.abs(dx) < d.b / 2) {
+      // im Turbo hüpfen Hindernisse einfach zur Seite
+      d.getroffen = true; d.wegfliegen = 0;
+    }
+    if (d.wegfliegen !== undefined) d.wegfliegen += dt;
+    if (d.purzeln !== undefined) d.purzeln = Math.min(1, d.purzeln + dt * 2.5);
+  }
+
+  // Bonbons und Lollis fliegen zum Zähler
+  for (let i = flieger.length - 1; i >= 0; i--) {
+    const f = flieger[i], z = f.art === 'lolli' ? ZAEHLER.lolli : ZAEHLER.bonbon, k = Math.min(1, dt * 6);
+    f.x += (z.x - f.x) * k; f.y += (z.y - f.y) * k; f.t += dt;
+    if (Math.hypot(z.x - f.x, z.y - f.y) < 14) {
+      flieger.splice(i, 1);
+      if (f.art === 'lolli') { lollis++; laufLollis++; localStorage.setItem('kekswelt-lollis', lollis); zaehlerHuepf.lolli = 1; }
+      else { bonbons++; laufBonbons++; localStorage.setItem('kekswelt-bonbons', bonbons); zaehlerHuepf.bonbon = 1; }
+    }
+  }
+  for (let i = verlorenSuess.length - 1; i >= 0; i--) { const v = verlorenSuess[i]; v.vy += 900 * dt; v.x += v.vx * dt; v.y += v.vy * dt; v.leben -= dt; if (v.leben <= 0) verlorenSuess.splice(i, 1); }
+  for (let i = verloren.length - 1; i >= 0; i--) { const v = verloren[i]; v.vy += 1500 * dt; v.x += v.vx * dt; v.y += v.vy * dt; v.leben -= dt; if (v.leben <= 0) verloren.splice(i, 1); }
+  herzBlink = Math.max(0, herzBlink - dt * 2);
+  for (const k in zaehlerHuepf) zaehlerHuepf[k] = Math.max(0, zaehlerHuepf[k] - dt * 4);
+  for (let i = funken.length - 1; i >= 0; i--) { const f = funken[i]; f.vy += 600 * dt; f.x += (f.vx - tempo * .3) * dt; f.y += f.vy * dt; f.leben -= dt; if (f.leben <= 0) funken.splice(i, 1); }
+  for (let i = konfetti.length - 1; i >= 0; i--) {
+    const k = konfetti[i]; k.vy = Math.min(k.vy + 300 * dt, 150); k.x += (k.vx + Math.sin(zeit * 4 + i) * 30) * dt; k.y += k.vy * dt; k.rot += k.vr * dt; k.leben -= dt;
+    if (k.leben <= 0 || k.y > H + 20) konfetti.splice(i, 1);
+  }
+}
+// Konsequenz bei Hindernis oder Bach: Kiki stolpert, verliert bis zu 10 Schokolinsen (sie kullern nach vorn, man kann
+// einige wieder einsammeln), die Feuer-Leiste ist leer und sie ist kurz langsamer
+function missgeschick(art) {
+  // Herzen zählen erst ab Stufe 2: auf Stufe 1 kann man in Ruhe üben, ohne dass der Lauf endet
+  // Tea: kein Spielende mehr, der Lauf hält nie an (keine Herzen, keine Karte „Lauf vorbei“)
+  kiki.stolper = art === 'bach' ? 1.3 : .9; serie = 0; wackeln = 1; plumps();
+  if (art === 'bach') { kiki.vy = -1250; kiki.sprung = 1; for (let k = 0; k < 24; k++) funken.push(funke(KIKI_X, BODEN + 20, ['#6b3d22', '#8a5531', '#4a2814'][k % 3])); }
+  else { kiki.vy = -500; kiki.sprung = 1; }   // ein Sprung bleibt übrig, damit man das nächste Hindernis noch schafft
+  // auch Süßes geht verloren: 2 Bonbons, im Schokobach zusätzlich 1 Lolli; sie fliegen sichtbar vom Zähler weg
+  const bWeg = Math.min(bonbons, laufBonbons, 2), lWeg = art === 'bach' ? Math.min(lollis, laufLollis, 1) : 0;   // der Vorrat aus anderen Spielen bleibt sicher
+  if (bWeg || lWeg) {
+    bonbons -= bWeg; lollis -= lWeg; laufBonbons -= bWeg; laufLollis -= lWeg;
+    localStorage.setItem('kekswelt-bonbons', bonbons); localStorage.setItem('kekswelt-lollis', lollis);
+    for (let k = 0; k < bWeg; k++) verlorenSuess.push({ art: 'bonbon', x: ZAEHLER.bonbon.x, y: ZAEHLER.bonbon.y, vx: zufall(-150, 150), vy: zufall(-300, -100), leben: 1.2 });
+    for (let k = 0; k < lWeg; k++) verlorenSuess.push({ art: 'lolli', x: ZAEHLER.lolli.x, y: ZAEHLER.lolli.y, vx: zufall(-150, 150), vy: zufall(-300, -100), leben: 1.2 });
+  }
+  const weg_ = Math.min(linsen, 2 + Math.floor(Math.random() * 2)); linsen -= weg_;   // nur 2 bis 3 Linsen gehen verloren
+  for (let k = 0; k < weg_; k++) {
+    verloren.push({ x: KIKI_X, y: kiki.y - 120, vx: zufall(-200, 300), vy: zufall(-700, -350), farbe: k, leben: 1.2 });
+    if (k % 4 === 0) dinge.push({ art: 'linse', x: weg + KIKI_X + 600 + k * 60, y: BODEN - zufall(290, 380), farbe: k });
+  }
+}
+const verloren = [], verlorenSuess = [];
+// Alle Herzen weg: der Lauf ist vorbei, man sieht, wie viele Schokolinsen und Etappen man geschafft hat
+function spielGeschafft() {
+  // Ende eines Spiels: Kiki bleibt stehen, Karte mit den gesammelten Schokolinsen und dem Knopf zum nächsten Spiel
+  aus = true;
+  [523, 659, 784, 1047].forEach((f, i) => klang(f, .3, 'triangle', .12, null, i * .14));
+  for (let k = 0; k < 5; k++) setTimeout(() => konfettiRegen(zufall(200, 1400), -20, 80), k * 250);
+  if (localStorage.getItem('kekswelt-avatar') !== 'rock') document.querySelector('.ende-karte img').src = 'bilder/kiki-gehen/schritt-3.webp';
+  document.querySelector('#endeLinsen span').textContent = linsen;
+  document.getElementById('naechsteNr').textContent = welt + 2;   // Nummer des nächsten Spiels auf dem Knopf
+  document.getElementById('ende').classList.add('zeigen');
+  document.getElementById('nochmal').focus();
+}
+function naechstesSpiel() {
+  // nächstes Spiel: neue Welt (abwechselnd Lolli-Land und Kekswelt-Häuser), wieder ab Stufe 1
+  welt++; weltBlend = 1; stufeSetzen(1);
+  dinge.length = 0; gelaende.length = 0; himmel.length = 0;
+  etappe = 0; linsen = 0; serie = 0; turbo = 0; tempo = 0;
+  naechsteEtappe = weg + 3600 * 6; naechstesHindernis = weg + 1400; naechsteLinsen = weg + 900; naechstesGelaende = weg + 2600; naechstesExtra = weg + 2000;
+  kiki.y = BODEN; kiki.vy = 0; kiki.sprung = 0; kiki.stolper = 0;
+  document.getElementById('ende').classList.remove('zeigen');
+  aus = false; bling();
+}
+document.getElementById('nochmal').addEventListener('click', naechstesSpiel);
+document.getElementById('nochmal').addEventListener('pointerdown', (e) => e.stopPropagation());
+const funke = (x, y, farbe) => ({ x, y, vx: zufall(-160, 160), vy: zufall(-420, -120), leben: zufall(.4, .8), farbe });
+const KONFETTI_FARBEN = ['#ff6fb8', '#ffd23f', '#2bb3b1', '#9a6bf0', '#ff8a5c', '#7ad97a', '#ffffff', '#2f8ee0'];
+function konfettiRegen(x, y, anzahl) {
+  for (let i = 0; i < anzahl && konfetti.length < 600; i++) konfetti.push({ x: x + zufall(-200, 200), y, vx: zufall(-100, 100), vy: zufall(0, 100), rot: zufall(0, 6), vr: zufall(-5, 5),
+    farbe: KONFETTI_FARBEN[i % KONFETTI_FARBEN.length], b: zufall(8, 15), h: zufall(5, 9), leben: zufall(3.5, 5) });
+}
+
+// ---------- Zeichnen ----------
+const ZAEHLER = { linse: { x: 70, y: 52 }, bonbon: { x: 280, y: 52 }, lolli: { x: 480, y: 52 } };
+const LINSEN_FARBEN = ['#ff4f8b', '#ffd23f', '#2bb3b1', '#7a4fd8', '#ff8a3d', '#3fae5a', '#2f8ee0'];
+function linseMalen(x, y, farbe, gr = 1) {
+  g.beginPath(); g.ellipse(x, y, 15 * gr, 13 * gr, 0, 0, Math.PI * 2); g.fillStyle = farbe; g.fill();
+  g.beginPath(); g.ellipse(x - 4 * gr, y - 4 * gr, 5 * gr, 3 * gr, -.5, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,.7)'; g.fill();
+}
+function bonbonMalen(x, y, gr, farbe, dreh = 0) {
+  g.save(); g.translate(x, y); g.rotate(dreh); g.scale(gr, gr); g.fillStyle = farbe;
+  g.beginPath(); g.moveTo(-14, 0); g.lineTo(-26, -10); g.lineTo(-26, 10); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(14, 0); g.lineTo(26, -10); g.lineTo(26, 10); g.closePath(); g.fill();
+  g.beginPath(); g.arc(0, 0, 15, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 9, -Math.PI * .9, -Math.PI * .1); g.stroke();
+  g.restore();
+}
+function lolliMalen(x, y, gr, dreh = 0) {
+  g.save(); g.translate(x, y); g.scale(gr, gr);
+  g.fillStyle = '#fff'; g.fillRect(-2.5, 8, 5, 30);
+  const f = ['#ff6fb8', '#ffffff', '#2bb3b1', '#ffffff'];
+  for (let k = 0; k < 8; k++) { g.beginPath(); g.moveTo(0, -6); g.arc(0, -6, 18, k * Math.PI / 4 + dreh, (k + 1) * Math.PI / 4 + dreh); g.closePath(); g.fillStyle = f[k % 4]; g.fill(); }
+  g.strokeStyle = '#ff6fb8'; g.lineWidth = 2; g.beginPath(); g.arc(0, -6, 18, 0, Math.PI * 2); g.stroke();
+  g.restore();
+}
+function keksMalen(x, y, gr, gold) {
+  g.save(); g.translate(x, y); g.scale(gr, gr);
+  g.beginPath(); g.arc(0, 0, 26, 0, Math.PI * 2); g.fillStyle = gold ? '#ffd23f' : '#e9b872'; g.fill();
+  g.lineWidth = 3; g.strokeStyle = gold ? '#c99512' : '#b9853f'; g.stroke();
+  g.fillStyle = gold ? '#fff6b0' : '#5b3420';
+  [[-9, -7], [8, -10], [10, 6], [-6, 10], [0, 0]].forEach(([a, b]) => { g.beginPath(); g.arc(a, b, 3.6, 0, Math.PI * 2); g.fill(); });
+  g.restore();
+}
+function herzMalen(x, y, gr, farbe) {
+  g.save(); g.translate(x, y); g.scale(gr, gr); g.fillStyle = farbe;
+  g.beginPath(); g.moveTo(0, 16); g.bezierCurveTo(-30, -4, -16, -26, 0, -10); g.bezierCurveTo(16, -26, 30, -4, 0, 16); g.fill();
+  g.beginPath(); g.ellipse(-9, -10, 4, 6, -.6, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,.6)'; g.fill();
+  g.restore();
+}
+function sternMalen(x, y, r, farbe) {
+  g.beginPath(); for (let i = 0; i < 10; i++) { const w = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * .45 : r; g.lineTo(x + Math.cos(w) * rr, y + Math.sin(w) * rr); }
+  g.closePath(); g.fillStyle = farbe; g.fill();
+}
+
+function hintergrund() {
+  // Himmel
+  const v = g.createLinearGradient(0, 0, 0, BODEN); v.addColorStop(0, '#bfe6ff'); v.addColorStop(1, '#fff2fa');
+  g.fillStyle = v; g.fillRect(0, 0, W, H);
+  // Wolken (ganz langsam)
+  for (let i = 0; i < 5; i++) {
+    const x = ((i * 420 - weg * .08) % (W + 400) + W + 400) % (W + 400) - 200, y = 110 + (i * 53) % 140;
+    g.fillStyle = 'rgba(255,255,255,.9)';
+    [[0, 0, 46], [42, -16, 40], [84, 0, 44], [42, 12, 44]].forEach(([a, b, r]) => { g.beginPath(); g.arc(x + a, y + b, r, 0, Math.PI * 2); g.fill(); });
+  }
+  // Hügel hinten (langsam) und vorne (schneller)
+  hugel(.18, 520, ['#c8ecd0', '#b5e3c2'], 260, 90);
+  // mittlere Ebene: Lolli-Land oder die Häuser der Kekswelt; beim Weltwechsel wird sanft überblendet
+  const lolliLand = () => { for (let i = -1; i < 8; i++) {
+    const abst = 300, x = i * abst - ((weg * .35) % abst), nr = Math.floor((weg * .35) / abst) + i;
+    if (nr % 3 === 0) haeuschen(x + 60, 640, nr); else lolliBaum(x + 120, 660, nr);
+  } };
+  const haeuserLand = () => { for (let i = -1; i < 5; i++) {
+    const abst = 560, x = i * abst - ((weg * .35) % abst), nr = Math.floor((weg * .35) / abst) + i, b = HAUS_BILDER[((nr % 9) + 9) % 9];
+    if (b.complete && b.naturalWidth) g.drawImage(b, x - 40, 330, 600, 367);
+  } };
+  const bauernhofLand = () => { for (let i = -1; i < 7; i++) {
+    const abst = 380, x = i * abst - ((weg * .35) % abst), nr = Math.floor((weg * .35) / abst) + i, k = ((nr % 6) + 6) % 6;
+    if (k === 0) scheune(x + 150, 610); else if (k === 3) silo(x + 150, 615); else if (k === 5) apfelbaum(x + 150, 615); else kuh(x + 150, 600, nr);
+  } };
+  const LAENDER = [lolliLand, haeuserLand, bauernhofLand];
+  const jetzt = LAENDER[welt % 3], vorher = LAENDER[(welt + 2) % 3];
+  if (weltBlend < 1 && welt > 0) { vorher(); g.globalAlpha = weltBlend; jetzt(); g.globalAlpha = 1; } else jetzt();
+  himmelMalen();
+  hugel(.45, 640, ['#a7dfa4', '#8fd28d'], 180, 60);
+}
+// Hinten am Himmel passiert ab und zu etwas: Heißluftballon mit Korb, Vögelchen, kleines Flugzeug, Hubschrauber
+const himmel = [];
+let naechsterFlieger = 3;
+function himmelBewegen(dt) {
+  naechsterFlieger -= dt;
+  if (naechsterFlieger <= 0) {
+    naechsterFlieger = zufall(5, 11);
+    const haupt = ['heissluft', 'flugzeug', 'hubschrauber', 'drachen'][etappe % 4];
+    const art = Math.random() < .25 ? 'voegel' : haupt;
+    const vonRechts = ['heissluft', 'voegel', 'drachen'].includes(art) ? true : Math.random() < .5;
+    himmel.push({ art, x: vonRechts ? W + 150 : -150, y: zufall(120, 330), v: { heissluft: -60, voegel: -170, flugzeug: 230, hubschrauber: 150, drachen: -90 }[art] * (vonRechts && !['heissluft', 'voegel', 'drachen'].includes(art) ? -1 : 1),
+                  farbe: ['#ff6fb8', '#ffd23f', '#2bb3b1', '#9a6bf0'][Math.floor(Math.random() * 4)], t: Math.random() * 6 });
+  }
+  for (let i = himmel.length - 1; i >= 0; i--) {
+    const f = himmel[i]; f.t += dt; f.x += (f.v - tempo * .05) * dt;
+    if (f.art === 'heissluft') f.y += Math.sin(f.t * .7) * 8 * dt;
+    if (f.x < -300 || f.x > W + 300) himmel.splice(i, 1);
+  }
+}
+function himmelMalen() {
+  himmel.forEach((f) => {
+    const { x, y } = f; g.save(); g.translate(x, y);
+    if (f.art === 'heissluft') {
+      const v = g.createRadialGradient(-14, -20, 5, 0, 0, 60); v.addColorStop(0, '#fff'); v.addColorStop(.25, f.farbe); v.addColorStop(1, f.farbe);
+      g.fillStyle = v; g.beginPath(); g.moveTo(0, 62); g.bezierCurveTo(-60, 20, -55, -55, 0, -55); g.bezierCurveTo(55, -55, 60, 20, 0, 62); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 3; [-.5, 0, .5].forEach((k) => { g.beginPath(); g.moveTo(0, -55); g.quadraticCurveTo(k * 70, 0, k * 14, 60); g.stroke(); });
+      g.strokeStyle = '#8a5531'; g.lineWidth = 2; g.beginPath(); g.moveTo(-10, 60); g.lineTo(-10, 78); g.moveTo(10, 60); g.lineTo(10, 78); g.stroke();
+      g.fillStyle = '#b9853f'; g.beginPath(); g.roundRect(-14, 76, 28, 18, 4); g.fill();
+    } else if (f.art === 'voegel') {
+      g.strokeStyle = '#5a5470'; g.lineWidth = 3.5; g.lineCap = 'round';
+      [[0, 0], [38, 18]].forEach(([a, b], k) => { const fl = Math.sin(f.t * 10 + k) * 9;
+        g.beginPath(); g.moveTo(a - 16, b - fl); g.quadraticCurveTo(a - 6, b - 4, a, b + 2); g.quadraticCurveTo(a + 6, b - 4, a + 16, b - fl); g.stroke(); });
+    } else if (f.art === 'flugzeug') {
+      if (f.v < 0) g.scale(-1, 1);
+      g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(0, 0, 46, 13, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = f.farbe; g.beginPath(); g.moveTo(-6, 0); g.lineTo(-20, -34); g.lineTo(-4, -34); g.lineTo(14, 0); g.fill();
+      g.beginPath(); g.moveTo(-40, -2); g.lineTo(-50, -26); g.lineTo(-38, -24); g.lineTo(-30, -4); g.fill();
+      g.fillStyle = '#9fd4ff'; for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(14 - k * 12, -3, 3.5, 0, Math.PI * 2); g.fill(); }
+      // kleines Band mit Herzchen hinterher
+      g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2; g.beginPath(); g.moveTo(-46, 0); g.lineTo(-70, 0); g.stroke();
+      g.fillStyle = '#ffd6e7'; g.beginPath(); g.roundRect(-170, -14, 100, 28, 6); g.fill();
+      g.fillStyle = '#ff3d7f'; for (let k = 0; k < 3; k++) { const hx = -150 + k * 30; g.beginPath(); g.moveTo(hx, 6); g.bezierCurveTo(hx - 10, -2, hx - 5, -10, hx, -5); g.bezierCurveTo(hx + 5, -10, hx + 10, -2, hx, 6); g.fill(); }
+    } else if (f.art === 'drachen') {
+      // bunter Drachen mit Schwanz aus Schleifchen, wackelt im Wind
+      g.rotate(Math.sin(f.t * 2) * .15);
+      g.fillStyle = f.farbe; g.beginPath(); g.moveTo(0, -46); g.lineTo(32, 0); g.lineTo(0, 56); g.lineTo(-32, 0); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.moveTo(0, -46); g.lineTo(32, 0); g.lineTo(0, 0); g.closePath(); g.fill();
+      g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -46); g.lineTo(0, 56); g.moveTo(-32, 0); g.lineTo(32, 0); g.stroke();
+      g.strokeStyle = '#5a5470'; g.beginPath(); g.moveTo(0, 56);
+      for (let k = 1; k <= 5; k++) g.lineTo(Math.sin(f.t * 4 + k) * 14, 56 + k * 22); g.stroke();
+      ['#ffd23f', '#ff6fb8', '#2bb3b1'].forEach((c, k) => { const yy = 56 + (k + 1) * 30, xx = Math.sin(f.t * 4 + k * 1.4) * 14;
+        g.fillStyle = c; g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx - 10, yy - 7); g.lineTo(xx - 10, yy + 7); g.closePath(); g.fill();
+        g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx + 10, yy - 7); g.lineTo(xx + 10, yy + 7); g.closePath(); g.fill(); });
+    } else if (f.art === 'hubschrauber') {
+      if (f.v < 0) g.scale(-1, 1);
+      g.fillStyle = f.farbe; g.beginPath(); g.ellipse(0, 0, 32, 20, 0, 0, Math.PI * 2); g.fill();
+      g.fillRect(-60, -5, 34, 8); g.fillRect(-64, -16, 8, 20);
+      g.fillStyle = '#9fd4ff'; g.beginPath(); g.ellipse(12, -4, 13, 11, 0, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#5a5470'; g.lineWidth = 3; g.beginPath(); g.moveTo(-16, 22); g.lineTo(22, 22); g.moveTo(-8, 20); g.lineTo(-8, 16); g.moveTo(12, 20); g.lineTo(12, 16); g.stroke();
+      const r = Math.abs(Math.cos(f.t * 30)) * 50 + 6; g.fillRect(-2, -26, 4, 8); g.beginPath(); g.moveTo(-r, -26); g.lineTo(r, -26); g.stroke();
+    }
+    g.restore();
+  });
+}
+function hugel(f, y, farben, breite, hoehe) {
+  g.fillStyle = farben[0]; g.beginPath(); g.moveTo(0, H);
+  for (let x = 0; x <= W; x += 20) g.lineTo(x, y - Math.sin((x + weg * f) / breite) * hoehe * .5 - Math.sin((x + weg * f) / (breite * 2.3)) * hoehe * .5);
+  g.lineTo(W, H); g.fill();
+}
+function lolliBaum(x, y, nr) {
+  const f = ['#ff6fb8', '#ffd23f', '#2bb3b1', '#9a6bf0'][((nr % 4) + 4) % 4];
+  g.fillStyle = '#fff'; g.fillRect(x - 4, y - 90, 8, 90);
+  g.beginPath(); g.arc(x, y - 110, 38, 0, Math.PI * 2); g.fillStyle = f; g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 6; g.beginPath(); g.arc(x, y - 110, 22, 0, Math.PI * 1.5); g.stroke();
+}
+// ---------- Bauernhof (Spiel 3) ----------
+function scheune(x, y) {
+  g.fillStyle = '#d9473f'; g.fillRect(x - 95, y - 130, 190, 130);
+  g.fillStyle = '#a8322c'; g.beginPath(); g.moveTo(x - 112, y - 128); g.lineTo(x - 60, y - 200); g.lineTo(x + 60, y - 200); g.lineTo(x + 112, y - 128); g.closePath(); g.fill();
+  g.fillStyle = '#fff'; g.fillRect(x - 40, y - 92, 80, 92); g.fillStyle = '#d9473f'; g.fillRect(x - 34, y - 86, 31, 86); g.fillRect(x + 3, y - 86, 31, 86);
+  g.strokeStyle = '#fff'; g.lineWidth = 5; g.beginPath(); g.moveTo(x - 34, y - 86); g.lineTo(x - 3, y); g.moveTo(x - 3, y - 86); g.lineTo(x - 34, y); g.moveTo(x + 3, y - 86); g.lineTo(x + 34, y); g.moveTo(x + 34, y - 86); g.lineTo(x + 3, y); g.stroke();
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y - 155, 18, 0, Math.PI * 2); g.fill(); g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(x, y - 155, 12, 0, Math.PI * 2); g.fill();
+}
+function silo(x, y) {
+  g.fillStyle = '#c9d3dd'; g.fillRect(x - 38, y - 220, 76, 220);
+  g.fillStyle = '#9fb0c0'; g.beginPath(); g.arc(x, y - 220, 38, Math.PI, 0); g.fill();
+  g.strokeStyle = '#aebccb'; g.lineWidth = 3; for (let k = y - 190; k < y; k += 34) { g.beginPath(); g.moveTo(x - 38, k); g.lineTo(x + 38, k); g.stroke(); }
+}
+function apfelbaum(x, y) {
+  g.fillStyle = '#8a5a3c'; g.fillRect(x - 10, y - 90, 20, 90);
+  g.fillStyle = '#6cc46a'; [[0, -130, 60], [-45, -105, 42], [45, -105, 42]].forEach(([a, b, r]) => { g.beginPath(); g.arc(x + a, y + b, r, 0, Math.PI * 2); g.fill(); });
+  g.fillStyle = '#e63950'; [[-30, -120], [20, -150], [35, -100], [-10, -95], [5, -125]].forEach(([a, b]) => { g.beginPath(); g.arc(x + a, y + b, 7, 0, Math.PI * 2); g.fill(); });
+}
+function kuh(x, y, nr) {
+  // freundliche Kuh, die grast; der Schwanz wedelt
+  const kopfUnten = Math.sin(zeit * 1.5 + nr) > 0;
+  g.save(); g.translate(x, y);
+  g.fillStyle = '#fff'; g.beginPath(); g.roundRect(-55, -70, 110, 55, 26); g.fill();
+  g.fillStyle = '#3a3542'; g.beginPath(); g.ellipse(-20, -52, 16, 11, .4, 0, Math.PI * 2); g.fill(); g.beginPath(); g.ellipse(25, -35, 13, 9, -.3, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#fff'; [-42, -24, 26, 44].forEach((b) => g.fillRect(b - 6, -22, 12, 22));
+  g.fillStyle = '#ffb3c7'; g.beginPath(); g.ellipse(0, -18, 12, 8, 0, 0, Math.PI * 2); g.fill();   // Euter
+  g.strokeStyle = '#3a3542'; g.lineWidth = 4; g.beginPath(); g.moveTo(-54, -60); g.quadraticCurveTo(-70, -40 + Math.sin(zeit * 4 + nr) * 8, -66, -24); g.stroke();
+  g.save(); g.translate(58, kopfUnten ? -38 : -66);
+  g.fillStyle = '#fff'; g.beginPath(); g.ellipse(0, 0, 22, 18, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#ffc2d4'; g.beginPath(); g.ellipse(8, 10, 16, 10, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#3a3542'; g.beginPath(); g.arc(-4, -4, 3.5, 0, Math.PI * 2); g.fill(); g.beginPath(); g.arc(8, -4, 3.5, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#f2cf8f'; g.beginPath(); g.moveTo(-12, -14); g.lineTo(-18, -28); g.lineTo(-6, -16); g.fill(); g.beginPath(); g.moveTo(10, -16); g.lineTo(14, -30); g.lineTo(18, -14); g.fill();
+  g.restore(); g.restore();
+}
+function haeuschen(x, y, nr) {
+  const farben = [['#ffd6e7', '#e0438f'], ['#d9c2ff', '#7049b8'], ['#c8f2ee', '#2bb3b1'], ['#fff0b8', '#e99a2c']][((nr % 4) + 4) % 4];
+  g.fillStyle = farben[0]; g.fillRect(x - 55, y - 100, 110, 100);
+  g.fillStyle = farben[1]; g.beginPath(); g.moveTo(x - 70, y - 98); g.lineTo(x, y - 160); g.lineTo(x + 70, y - 98); g.closePath(); g.fill();
+  g.fillStyle = '#fff'; g.fillRect(x - 38, y - 78, 26, 24); g.fillRect(x + 12, y - 78, 26, 24);
+  g.fillStyle = '#8a5a3c'; g.beginPath(); g.roundRect(x - 13, y - 46, 26, 46, [13, 13, 0, 0]); g.fill();
+}
+function keksweg() {
+  // Weg aus Keksen, zieht mit Kikis Tempo vorbei
+  g.fillStyle = '#c98a3d'; g.fillRect(0, BODEN, W, H - BODEN);
+  const abst = 120, start = -((weg) % abst);
+  for (let i = -1; i < W / abst + 2; i++) {
+    const x = start + i * abst, nr = Math.floor(weg / abst) + i;
+    if (nr % 2) { g.fillStyle = '#f2cf8f'; g.beginPath(); g.roundRect(x + 6, BODEN + 10, abst - 12, 80, 10); g.fill();
+      g.fillStyle = '#d9a95e'; for (let k = 0; k < 6; k++) { g.beginPath(); g.arc(x + 22 + (k % 3) * 38, BODEN + 32 + Math.floor(k / 3) * 34, 4, 0, Math.PI * 2); g.fill(); } }
+    else { g.beginPath(); g.arc(x + abst / 2, BODEN + 50, 44, 0, Math.PI * 2); g.fillStyle = '#6b3d22'; g.fill();
+      g.strokeStyle = '#8a5531'; g.lineWidth = 3; for (let k = 0; k < 8; k++) { const w = k * Math.PI / 4; g.beginPath(); g.moveTo(x + abst / 2, BODEN + 50); g.lineTo(x + abst / 2 + Math.cos(w) * 40, BODEN + 50 + Math.sin(w) * 40); g.stroke(); } }
+  }
+  g.fillStyle = '#7ad97a'; g.fillRect(0, BODEN - 6, W, 10);
+}
+function gelaendeMalen(t) {
+  const x = t.x - weg;
+  if (x > W + 50 || x + t.lang < -50) return;
+  if (t.art === 'bach') {
+    // Schokobach: Lücke im Keksweg mit fließender Schokolade
+    const v = g.createLinearGradient(0, BODEN - 6, 0, H); v.addColorStop(0, '#8a5531'); v.addColorStop(1, '#4a2814');
+    g.fillStyle = v; g.fillRect(x, BODEN - 6, t.lang, H - BODEN + 6);
+    g.fillStyle = '#a8693f';
+    for (let i = 0; i < t.lang; i += 30) { g.beginPath(); g.ellipse(x + i + ((zeit * 60) % 30), BODEN + 16 + Math.sin(zeit * 4 + i) * 4, 12, 4, 0, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = '#c98a3d'; g.fillRect(x - 8, BODEN - 6, 8, H - BODEN + 6); g.fillRect(x + t.lang, BODEN - 6, 8, H - BODEN + 6);
+    return;
+  }
+  if (t.art === 'heuwagen') {
+    const o = BODEN - BALKEN_H;
+    // Deichsel vorne, Ladefläche aus Holz, großer Heuhaufen, zwei dicke Räder
+    g.strokeStyle = '#8a5a3c'; g.lineWidth = 8; g.beginPath(); g.moveTo(x + 10, o + 60); g.lineTo(x - 70, BODEN - 30); g.stroke();
+    g.fillStyle = '#b5713a'; g.fillRect(x, o + 20, t.lang, 46);
+    g.strokeStyle = '#8a5a3c'; g.lineWidth = 3; for (let k = x + 30; k < x + t.lang; k += 40) { g.beginPath(); g.moveTo(k, o + 22); g.lineTo(k, o + 64); g.stroke(); }
+    g.fillStyle = '#f2cf5b'; g.beginPath(); g.moveTo(x - 6, o + 22);
+    for (let k = 0; k <= t.lang + 12; k += 30) g.quadraticCurveTo(x - 6 + k + 15, o - 14, x - 6 + k + 30, o + 4); g.lineTo(x + t.lang + 6, o + 22); g.closePath(); g.fill();
+    g.strokeStyle = '#d9a92f'; g.lineWidth = 2; for (let k = x + 10; k < x + t.lang; k += 22) { g.beginPath(); g.moveTo(k, o + 16); g.lineTo(k + 8, o - 2); g.stroke(); }
+    [x + 90, x + t.lang - 90].forEach((rx) => { g.fillStyle = '#3a3542'; g.beginPath(); g.arc(rx, BODEN - 40, 40, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#d9473f'; g.beginPath(); g.arc(rx, BODEN - 40, 22, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(rx, BODEN - 40, 7, 0, Math.PI * 2); g.fill(); });
+    return;
+  }
+  if (t.art === 'balken') {
+    const o = BODEN - BALKEN_H;
+    // Beine mit breiten Füßen
+    [x + 70, x + t.lang - 70].forEach((bx) => {
+      g.fillStyle = '#9a6bf0'; g.fillRect(bx - 9, o + 18, 18, BALKEN_H - 18);
+      g.beginPath(); g.moveTo(bx - 50, BODEN + 2); g.lineTo(bx + 50, BODEN + 2); g.lineTo(bx + 14, BODEN - 22); g.lineTo(bx - 14, BODEN - 22); g.closePath(); g.fill();
+    });
+    // Balken mit weichem Bezug
+    g.fillStyle = '#ffd6e7'; g.beginPath(); g.roundRect(x, o, t.lang, 24, 10); g.fill();
+    g.strokeStyle = '#ff9fc8'; g.lineWidth = 3; g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.roundRect(x + 10, o + 4, t.lang - 20, 6, 3); g.fill();
+    return;
+  }
+  // Keks-Mauer mit Stufen aus Butterkeksen
+  for (let s = 1; s <= t.stufen; s++) {
+    const l = x + (s - 1) * STUFE_B, r = x + t.lang - (s - 1) * STUFE_B, o = BODEN - s * STUFE_H;
+    g.fillStyle = s % 2 ? '#f2cf8f' : '#e9bd73'; g.beginPath(); g.roundRect(l, o, r - l, STUFE_H + 4, 8); g.fill();
+    g.strokeStyle = '#c99a52'; g.lineWidth = 3; g.stroke();
+    g.fillStyle = '#d9a95e';
+    for (let k = l + 20; k < r - 10; k += 34) { g.beginPath(); g.arc(k, o + STUFE_H / 2, 4, 0, Math.PI * 2); g.fill(); }
+  }
+  // Zuckerguss oben drauf
+  const ol = x + (t.stufen - 1) * STUFE_B, or = x + t.lang - (t.stufen - 1) * STUFE_B, oy = BODEN - t.stufen * STUFE_H;
+  g.fillStyle = '#ffd6e7'; g.beginPath(); g.roundRect(ol - 4, oy - 8, or - ol + 8, 14, 7); g.fill();
+  g.fillStyle = '#ff6fb8'; for (let k = ol + 10; k < or - 6; k += 26) { g.beginPath(); g.ellipse(k, oy + 6, 5, 8, 0, 0, Math.PI); g.fill(); }
+}
+function dingMalen(d) {
+  const x = d.x - weg;
+  if (x < -200 || x > W + 200) return;
+  switch (d.art) {
+    case 'linse': linseMalen(x, d.y + Math.sin(zeit * 5 + d.x) * 4, LINSEN_FARBEN[d.farbe % LINSEN_FARBEN.length]); break;
+    case 'bonbon': glanz(x, d.y); bonbonMalen(x, d.y + Math.sin(zeit * 4) * 8, 1.3, '#ff6fb8', Math.sin(zeit * 3) * .3); break;
+    case 'lolli': glanz(x, d.y); lolliMalen(x, d.y + Math.sin(zeit * 4) * 8, 1.4, zeit * 2); break;
+    case 'herz': glanz(x, d.y, '#ff5c9a'); herzMalen(x, d.y + Math.sin(zeit * 4) * 8, 1.4 + Math.sin(zeit * 6) * .08, '#ff3d7f'); break;
+    case 'keks': glanz(x, d.y, '#ffd23f'); keksMalen(x, d.y + Math.sin(zeit * 4) * 8, 1.3 + Math.sin(zeit * 8) * .06, true);
+      for (let k = 0; k < 3; k++) { const w = zeit * 3 + k * 2.1; sternMalen(x + Math.cos(w) * 50, d.y + Math.sin(w) * 42, 8, '#fff6a0'); } break;
+    case 'heuballen': case 'heustapel': {
+      g.save(); g.translate(x, BODEN + 4);
+      if (d.wegfliegen !== undefined) { g.translate(d.wegfliegen * 500, -d.wegfliegen * 600 + d.wegfliegen * d.wegfliegen * 900); g.rotate(d.wegfliegen * 6); }
+      else if (d.purzeln !== undefined) { const p = 1 - (1 - d.purzeln) ** 2; g.translate(120 * p, 0); g.rotate(p * (d.art === 'heuballen' ? 3.5 : .6)); }
+      if (d.art === 'heuballen') {
+        g.fillStyle = '#f2cf5b'; g.beginPath(); g.arc(0, -59, 59, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = '#d9a92f'; g.lineWidth = 4; g.beginPath(); for (let a = 0; a < 14; a += .2) { const r = a * 4; g.lineTo(Math.cos(a) * r, -59 + Math.sin(a) * r); } g.stroke();
+      } else {
+        [[-65, -52], [-55, -104]].forEach(([lx, ly], k) => { g.fillStyle = k ? '#f6d873' : '#f2cf5b'; g.fillRect(lx, ly, 120, 52);
+          g.strokeStyle = '#d9a92f'; g.lineWidth = 2; for (let j = 8; j < 120; j += 12) { g.beginPath(); g.moveTo(lx + j, ly + 4); g.lineTo(lx + j + 4, ly + 48); g.stroke(); }
+          g.strokeStyle = '#c0392b'; g.lineWidth = 4; g.beginPath(); g.moveTo(lx + 30, ly); g.lineTo(lx + 30, ly + 52); g.moveTo(lx + 90, ly); g.lineTo(lx + 90, ly + 52); g.stroke(); });
+      }
+      g.restore(); break;
+    }
+    case 'huhn': {
+      // Huhn flitzt Kiki entgegen; wird es getroffen, flattert es empört davon
+      g.save(); g.translate(x, BODEN);
+      if (d.wegfliegen !== undefined) { g.translate(d.wegfliegen * 300, -d.wegfliegen * 500); g.rotate(-.3); }
+      const bein = Math.sin(d.t * 18) * 8, fl = d.wegfliegen !== undefined ? Math.sin(d.t * 30) * 14 : Math.sin(d.t * 9) * 4;
+      g.strokeStyle = '#f2a93b'; g.lineWidth = 4; g.beginPath(); g.moveTo(-6, -18); g.lineTo(-6 + bein, 0); g.moveTo(6, -18); g.lineTo(6 - bein, 0); g.stroke();
+      g.fillStyle = '#fff'; g.beginPath(); g.ellipse(0, -40, 30, 24, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.moveTo(24, -50); g.lineTo(40, -70); g.lineTo(30, -40); g.fill();   // Schwanzfedern (zeigt nach hinten, Huhn läuft nach links)
+      g.fillStyle = '#f3ecdf'; g.beginPath(); g.ellipse(6, -40 - fl, 16, 10, -.3, 0, Math.PI * 2); g.fill();   // Flügel
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(-24, -62, 15, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#e63950'; g.beginPath(); g.arc(-28, -78, 6, 0, Math.PI * 2); g.arc(-20, -78, 6, 0, Math.PI * 2); g.fill(); g.beginPath(); g.ellipse(-36, -54, 4, 6, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#f2a93b'; g.beginPath(); g.moveTo(-38, -64); g.lineTo(-50, -60); g.lineTo(-38, -56); g.closePath(); g.fill();
+      g.fillStyle = '#3a3542'; g.beginPath(); g.arc(-28, -65, 3, 0, Math.PI * 2); g.fill();
+      g.restore(); break;
+    }
+    case 'seil': {
+      // zwei Lolli-Stangen, dazwischen dreht sich ein Springseil
+      const a = zeit * 5.5 + d.phase, oy = BODEN - 250, tief = oy + 240 * Math.cos(a), vorn = Math.sin(a) < 0;
+      const stange = (sx) => { g.fillStyle = '#fff'; g.fillRect(sx - 6, oy, 12, BODEN - oy); g.strokeStyle = '#ff6fb8'; g.lineWidth = 4;
+        for (let k = oy + 10; k < BODEN; k += 24) { g.beginPath(); g.moveTo(sx - 6, k); g.lineTo(sx + 6, k - 10); g.stroke(); }
+        g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(sx, oy - 4, 14, 0, Math.PI * 2); g.fill(); };
+      const seil = () => { g.strokeStyle = '#ff3d7f'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 90, oy + 4); g.quadraticCurveTo(x, 2 * tief - oy, x + 90, oy + 4); g.stroke(); };
+      if (!vorn) seil(); stange(x - 90); stange(x + 90); if (vorn) seil();
+      break;
+    }
+    case 'reifen': {
+      g.save(); g.translate(x, BODEN - 75);
+      if (d.purzeln !== undefined) { const p = 1 - (1 - d.purzeln) ** 2; g.translate(160 * p, 0); g.rotate(p * 4); }
+      g.fillStyle = '#3a3542'; g.beginPath(); g.arc(0, 0, 75, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#4d4757'; for (let k = 0; k < 16; k++) { g.save(); g.rotate(k * Math.PI / 8); g.fillRect(-9, -79, 18, 14); g.restore(); }   // Profil
+      g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(0, 0, 40, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ff6fb8'; g.beginPath(); g.arc(0, 0, 16, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#e9a92a'; for (let k = 0; k < 5; k++) { const w = k * Math.PI * 2 / 5; g.beginPath(); g.arc(Math.cos(w) * 28, Math.sin(w) * 28, 5, 0, Math.PI * 2); g.fill(); }
+      g.restore(); break;
+    }
+    case 'karamell': case 'marsh': {
+      g.save(); g.translate(x, BODEN + 4);
+      if (d.wegfliegen !== undefined) { g.translate(d.wegfliegen * 500, -d.wegfliegen * 600 + d.wegfliegen * d.wegfliegen * 900); g.rotate(d.wegfliegen * 6); }
+      else if (d.purzeln !== undefined) { const p = 1 - (1 - d.purzeln) ** 2; g.translate(60 * p, 0); g.rotate(p * (d.art === 'marsh' ? 3 : .5)); }
+      if (d.art === 'karamell') {
+        // dickes Karamellbonbon im Papier mit gedrehten Enden
+        const [hell, voll] = [['#ffd98a', '#d98b2b'], ['#ffc2dc', '#e0438f'], ['#c8f2ee', '#2bb3b1']][d.farbe];
+        g.fillStyle = hell; [-1, 1].forEach((s) => { g.beginPath(); g.moveTo(s * 40, -32); g.lineTo(s * 75, -58); g.lineTo(s * 68, -32); g.lineTo(s * 75, -6); g.closePath(); g.fill(); });
+        const v = g.createLinearGradient(0, -64, 0, 0); v.addColorStop(0, '#f6c27a'); v.addColorStop(1, '#a8621f');
+        g.fillStyle = v; g.beginPath(); g.ellipse(0, -32, 48, 32, 0, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = voll; g.lineWidth = 7; g.beginPath(); g.ellipse(0, -32, 48, 32, 0, -.4, .4); g.stroke(); g.beginPath(); g.ellipse(0, -32, 48, 32, 0, Math.PI - .4, Math.PI + .4); g.stroke();
+        g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(-14, -48, 18, 7, -.2, 0, Math.PI * 2); g.fill();
+      } else {
+        // runder dicker Marshmallow
+        const rand = d.farbe ? '#ffb3d1' : '#e9e2f5';
+        g.fillStyle = rand; g.beginPath(); g.roundRect(-52, -104, 104, 104, 40); g.fill();
+        g.fillStyle = d.farbe ? '#ffd6e7' : '#ffffff'; g.beginPath(); g.roundRect(-46, -98, 92, 92, 36); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.ellipse(-18, -74, 16, 9, -.4, 0, Math.PI * 2); g.fill();
+      }
+      g.restore(); break;
+    }
+    case 'pfuetze':
+      g.fillStyle = d.matsch ? '#8a5a3c' : '#7fc8ff'; g.beginPath(); g.ellipse(x, BODEN + 4, d.b / 2, d.h, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.ellipse(x - d.b * .15, BODEN, d.b * .18, 4, 0, 0, Math.PI * 2); g.fill(); break;
+    case 'topf': case 'zwerg': {
+      if (!d.bild.complete || !d.bild.naturalWidth) break;
+      const h = d.h, b = h * d.bild.naturalWidth / d.bild.naturalHeight;
+      g.save(); g.translate(x, BODEN + 6);
+      if (d.wegfliegen !== undefined) { g.translate(d.wegfliegen * 500, -d.wegfliegen * 600 + d.wegfliegen * d.wegfliegen * 900); g.rotate(d.wegfliegen * 6); }
+      else if (d.purzeln !== undefined) { const p = 1 - (1 - d.purzeln) ** 2; g.translate(b * .3 * p, 0); g.rotate(p * 1.45); }   // kippt um und purzelt
+      g.drawImage(d.bild, -b / 2, -h, b, h); g.restore(); break;
+    }
+    case 'ziel': zielMalen(x, d.erreicht, d.nr); break;
+    case 'ballon': {
+      const y = d.y + Math.sin(zeit * 2 + d.phase) * 10, [hell, voll] = d.farbe;
+      g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y + 52); g.quadraticCurveTo(x - 10, y + 90, x + 4, y + 130); g.stroke();
+      const v = g.createRadialGradient(x - 14, y - 16, 4, x, y, 52); v.addColorStop(0, hell); v.addColorStop(1, voll);
+      g.beginPath(); g.ellipse(x, y, 40, 50, 0, 0, Math.PI * 2); g.fillStyle = v; g.fill();
+      g.beginPath(); g.moveTo(x - 6, y + 56); g.lineTo(x, y + 47); g.lineTo(x + 6, y + 56); g.closePath(); g.fillStyle = voll; g.fill();
+      g.beginPath(); g.ellipse(x - 14, y - 18, 8, 12, -.5, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,.7)'; g.fill();
+      break;
+    }
+    case 'trampolin': {
+      const druck = d.benutzt ? Math.sin(d.benutzt * 20) * 10 : 0;
+      g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x - 70, BODEN - 34 + druck, 140, 40 - druck, 18); g.fill();
+      g.fillStyle = '#ffd6e7'; g.beginPath(); g.roundRect(x - 64, BODEN - 30 + druck, 128, 14, 7); g.fill();
+      g.strokeStyle = '#ffb3d1'; g.lineWidth = 3; g.beginPath(); g.roundRect(x - 70, BODEN - 34 + druck, 140, 40 - druck, 18); g.stroke();
+      // Pfeil nach oben: hier geht es hoch hinaus
+      g.fillStyle = 'rgba(255,111,184,.8)'; const py = BODEN - 70 + Math.sin(zeit * 6) * 6;
+      g.beginPath(); g.moveTo(x, py - 26); g.lineTo(x - 18, py); g.lineTo(x + 18, py); g.closePath(); g.fill();
+      break;
+    }
+    case 'rad': {
+      // rollender Riesenkeks (Keksrolle), kommt Kiki entgegen
+      g.save(); g.translate(x, BODEN - 48);
+      if (d.wegfliegen !== undefined) { g.translate(d.wegfliegen * 600, -d.wegfliegen * 700 + d.wegfliegen * d.wegfliegen * 900); }
+      g.rotate(d.dreh);
+      keksMalen(0, 0, 1.85, false);
+      g.restore(); break;
+    }
+  }
+}
+function glanz(x, y, farbe = '#ffffff') {
+  const v = g.createRadialGradient(x, y, 4, x, y, 70); v.addColorStop(0, farbe + 'cc'); v.addColorStop(1, farbe + '00');
+  g.fillStyle = v; g.beginPath(); g.arc(x, y, 70, 0, Math.PI * 2); g.fill();
+}
+function zielMalen(x, erreicht, nr) {
+  // Etappenziel: zwei gedrehte Marshmallow-Säulen; der Bogen ist beim ersten Ziel aus Marshmallows, danach aus Keksen
+  for (const sx of [x - 230, x + 230]) {
+    g.save(); g.beginPath(); g.roundRect(sx - 24, BODEN - 300, 48, 300, 20); g.clip();
+    g.fillStyle = '#ffffff'; g.fillRect(sx - 24, BODEN - 300, 48, 300);
+    g.fillStyle = '#ff9fc8';
+    for (let k = -2; k < 14; k++) { const y = BODEN - 300 + k * 26; g.beginPath(); g.moveTo(sx - 30, y); g.lineTo(sx + 30, y - 22); g.lineTo(sx + 30, y - 10); g.lineTo(sx - 30, y + 12); g.closePath(); g.fill(); }
+    g.restore();
+    g.strokeStyle = 'rgba(200,120,160,.5)'; g.lineWidth = 3; g.beginPath(); g.roundRect(sx - 24, BODEN - 300, 48, 300, 20); g.stroke();
+  }
+  for (let i = 0; i <= 12; i++) {
+    const w = Math.PI - i / 12 * Math.PI, bx = x + Math.cos(w) * 230, by = BODEN - 300 - Math.sin(w) * 150;
+    if (nr === 0) {
+      // dicke Marshmallows, abwechselnd rosa und weiß, leicht gedreht
+      g.save(); g.translate(bx, by); g.rotate(-w + Math.PI / 2);
+      g.fillStyle = i % 2 ? '#ffc2dc' : '#ffffff'; g.beginPath(); g.roundRect(-26, -20, 52, 40, 16); g.fill();
+      g.strokeStyle = 'rgba(220,150,185,.6)'; g.lineWidth = 2; g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.ellipse(-8, -8, 10, 5, 0, 0, Math.PI * 2); g.fill();
+      g.restore();
+    } else keksMalen(bx, by, 1.25 + (i % 2) * .15, false);
+  }
+  // kleine rosa Marshmallows zwischen den Keksen
+  for (let i = 0; i < 12; i++) {
+    const w = Math.PI - (i + .5) / 12 * Math.PI, bx = x + Math.cos(w) * 230, by = BODEN - 300 - Math.sin(w) * 150 - 34;
+    g.fillStyle = i % 2 ? '#ffd6e7' : '#ffffff'; g.beginPath(); g.roundRect(bx - 12, by - 9, 24, 18, 8); g.fill();
+  }
+  if (erreicht) for (let k = 0; k < 4; k++) sternMalen(x + Math.cos(zeit * 2 + k * 1.6) * 120, BODEN - 520 + Math.sin(zeit * 2 + k * 1.6) * 30, 12, '#fff6a0');
+}
+function kikiMalen() {
+  const bild = kikiBilder[kiki.sprung ? (kiki.vy < 0 ? 3 : 7) : kiki.bild];
+  if (!bild.complete || !bild.naturalWidth) return;
+  g.save(); g.translate(KIKI_X, kiki.y + 8);
+  // Schatten
+  { const bd = Math.min(bodenAn(weg + KIKI_X), BODEN); g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.ellipse(0, bd - kiki.y, Math.max(20, 60 - (bd - kiki.y) * .05), 10, 0, 0, Math.PI * 2); g.fill(); }
+  if (kiki.sprung) g.rotate(kiki.sprung === 2 ? Math.min(0, kiki.vy / 3000) * 2 + .1 : -.08);
+  if (kiki.stolper > 0) { g.rotate(Math.sin(kiki.stolper * 30) * .12); g.globalAlpha = .6 + .4 * Math.abs(Math.sin(kiki.stolper * 20)); }
+  if (!laeuft) { g.drawImage(kikiBilder[2], -KIKI_B / 2, -KIKI_H, KIKI_B, KIKI_H); g.restore(); return; }
+  g.drawImage(bild, -KIKI_B / 2, -KIKI_H, KIKI_B, KIKI_H);
+  g.restore();
+  if (kiki.stolper > 0) for (let k = 0; k < 3; k++) sternMalen(KIKI_X + Math.cos(zeit * 8 + k * 2.1) * 50, kiki.y - KIKI_H - 10 + Math.sin(zeit * 8 + k * 2.1) * 14, 10, '#ffd23f');
+}
+function zaehlerMalen() {
+  g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.roundRect(24, 18, 600, 68, 34); g.fill();
+  g.font = '800 40px "Segoe UI", system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillStyle = '#7049b8';
+  linseMalen(ZAEHLER.linse.x, ZAEHLER.linse.y, '#ff4f8b', 1.2 + zaehlerHuepf.linse * .3); g.fillStyle = '#7049b8'; g.fillText(linsen, ZAEHLER.linse.x + 30, ZAEHLER.linse.y + 2);
+  bonbonMalen(ZAEHLER.bonbon.x, ZAEHLER.bonbon.y, 1.05 + zaehlerHuepf.bonbon * .4, '#ff6fb8'); g.fillStyle = '#7049b8'; g.fillText(bonbons, ZAEHLER.bonbon.x + 40, ZAEHLER.bonbon.y + 2);
+  lolliMalen(ZAEHLER.lolli.x, ZAEHLER.lolli.y + 4, .95 + zaehlerHuepf.lolli * .4); g.fillStyle = '#7049b8'; g.fillText(lollis, ZAEHLER.lolli.x + 32, ZAEHLER.lolli.y + 2);
+  // Serie: Leiste unter dem Zähler füllt sich mit jeder Schokolinse ohne Stolpern, voll = Feuer-Turbo
+  g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.roundRect(40, 94, 220, 18, 9); g.fill();
+  const sv = g.createLinearGradient(40, 0, 260, 0); sv.addColorStop(0, '#ffd23f'); sv.addColorStop(1, '#ff5a2a');
+  g.fillStyle = sv; g.beginPath(); g.roundRect(43, 97, 214 * serie / 25, 12, 6); g.fill();
+  // Herzen oben in der Mitte (leere Herzen grau)
+  if (false) for (let i = 0; i < 3; i++) herzMalen(W / 2 - 70 + i * 70, 52, i < herzen ? 1.3 + (herzBlink > 0 && i === herzen - 1 ? herzBlink * .5 : 0) : 1.1, i < herzen ? '#ff3d7f' : 'rgba(120,110,140,.35)');
+  // Etappen: kleine Fähnchen oben rechts
+  for (let i = 0; i < Math.min(etappe, 12); i++) { const x = W - 50 - i * 40; g.fillStyle = '#fff'; g.fillRect(x - 2, 26, 4, 46);
+    g.fillStyle = ['#ff6fb8', '#ffd23f', '#2bb3b1', '#9a6bf0'][i % 4]; g.beginPath(); g.moveTo(x + 2, 28); g.lineTo(x + 30, 38); g.lineTo(x + 2, 48); g.closePath(); g.fill(); }
+  // Turbo: leuchtender Rand
+  if (turbo > 0) { g.strokeStyle = `rgba(255,210,63,${.35 + .25 * Math.sin(zeit * 12)})`; g.lineWidth = 18; g.strokeRect(0, 0, W, H); }
+}
+function tempolinien() {
+  const staerke = Math.max(0, (tempo - 650) / 400) + (turbo > 0 ? .8 : 0);
+  if (staerke <= 0) return;
+  g.strokeStyle = `rgba(255,255,255,${Math.min(.7, staerke * .5)})`; g.lineWidth = 4; g.lineCap = 'round';
+  for (let i = 0; i < 14; i++) { const y = 140 + ((i * 97) % 560), x = W - ((zeit * 2200 + i * 331) % (W + 400)); g.beginPath(); g.moveTo(x, y); g.lineTo(x + 120 + staerke * 80, y); g.stroke(); }
+}
+function zeichnen() {
+  const zitter = wackeln > 0 ? Math.sin(zeit * 70) * 10 * wackeln : 0;
+  g.setTransform(massstab, 0, 0, massstab, zitter * massstab, 0);
+  hintergrund();
+  keksweg();
+  gelaende.forEach(gelaendeMalen);
+  dinge.filter((d) => d.art === 'ziel').forEach(dingMalen);
+  dinge.filter((d) => d.art !== 'ziel').forEach(dingMalen);
+  tempolinien();
+  kikiMalen();
+  verloren.forEach((v) => { g.globalAlpha = Math.min(1, v.leben * 2); linseMalen(v.x, v.y, LINSEN_FARBEN[v.farbe % LINSEN_FARBEN.length]); });
+  g.globalAlpha = 1;
+  // im Schokobach: Schokolade vor Kikis Beinen
+  const kt = gelaende.find((t) => t.art === 'bach' && weg + KIKI_X > t.x && weg + KIKI_X < t.x + t.lang);
+  if (kt && kiki.y > BODEN) { g.fillStyle = 'rgba(107,61,34,.92)'; g.fillRect(KIKI_X - 70, BODEN + 10, 140, 70); }
+  funken.forEach((f) => { g.globalAlpha = Math.min(1, f.leben * 2); g.fillStyle = f.farbe; g.beginPath(); g.arc(f.x, f.y, 6, 0, Math.PI * 2); g.fill(); });
+  g.globalAlpha = 1;
+  flieger.forEach((f) => { if (f.art === 'lolli') lolliMalen(f.x, f.y, 1.2, zeit * 6); else bonbonMalen(f.x, f.y, 1.2, '#ff6fb8', zeit * 6); });
+  konfetti.forEach((k) => { g.save(); g.translate(k.x, k.y); g.rotate(k.rot); g.globalAlpha = Math.min(1, k.leben);
+    g.fillStyle = k.farbe; g.fillRect(-k.b / 2, -k.h / 2, k.b, k.h * Math.abs(Math.cos(k.rot * 1.7)) + 1); g.restore(); });
+  g.globalAlpha = 1;
+  zaehlerMalen();
+  verlorenSuess.forEach((v) => { g.globalAlpha = Math.min(1, v.leben); if (v.art === 'lolli') lolliMalen(v.x, v.y, 1, zeit * 8); else bonbonMalen(v.x, v.y, 1, '#ff6fb8', zeit * 8); });
+  g.globalAlpha = 1;
+}
+
+// Startbild: ein paar Linsen und ein Hindernis liegen schon bereit
+linsenReihe(800); hindernisSetzen(1500); naechstesHindernis = 2400; naechsteLinsen = 1900;
+// Spielwahl vor dem Loslaufen: man muss Spiel 1 nicht erst durchspielen
+document.getElementById('spielwahl').addEventListener('pointerdown', (e) => e.stopPropagation());
+document.getElementById('spielwahl').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-welt]'); if (!b || laeuft) return;
+  tonAn(); bling();
+  welt = +b.dataset.welt; weltBlend = 1;
+  document.querySelectorAll('[data-welt]').forEach((k) => k.setAttribute('aria-pressed', k === b));
+  dinge.length = 0; gelaende.length = 0;
+  linsenReihe(800); hindernisSetzen(1500); naechstesHindernis = 2400; naechsteLinsen = 1900; naechstesGelaende = 2600; naechstesExtra = 2000;
+});
+requestAnimationFrame(schritt);
+</script>
+</body>
+</html>
