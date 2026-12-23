@@ -212,7 +212,7 @@ const turboTon = () => [523, 659, 784, 1047, 1319].forEach((f, i) => klang(f, .1
 const fanfare = () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => klang(f, .28, 'triangle', .12, null, i * .1));
 
 // ---------- Bilder ----------
-const W = 1600, H = 900, BODEN = 760;   // Oberkante des Kekswegs
+let W = 1600; const H = 900, BODEN = 760;   // W wird auf breiten Handys größer, damit das Spielfeld den ganzen Bildschirm füllt   // Oberkante des Kekswegs
 const lade = (src) => { const i = new Image(); i.src = src; return i; };
 // Im Parcours rennt Kiki immer mit den Rennbildern im Rock: die zeigen echtes Rennen (Teas Wunsch)
 const ORDNER = 'kiki2-rennen';
@@ -225,13 +225,28 @@ const buehne = document.getElementById('buehne');
 const leinwand = document.getElementById('leinwand');
 const g = leinwand.getContext('2d');
 let massstab = 1;
+const LANDSCHAFT_HANDY = window.matchMedia('(orientation: landscape) and (max-height: 500px)');
 function groesse() {
+  // Handy quer oder groß: Spielfeld genau so groß wie der sichtbare Bildschirm (ohne Ränder, nichts abgeschnitten).
+  // Breite Handys sehen dafür etwas mehr vom Weg (die Spielwelt wird breiter statt Ränder zu lassen).
+  const html = document.documentElement, voll = html.classList.contains('vollbild') || LANDSCHAFT_HANDY.matches;
+  if (voll) {
+    let vw = window.visualViewport ? visualViewport.width : innerWidth, vh = window.visualViewport ? visualViewport.height : innerHeight;
+    if (html.classList.contains('vollbild') && vh > vw) [vw, vh] = [vh, vw];   // hochkant: Spielfeld liegt quer
+    W = Math.max(1600, Math.min(2200, Math.round(H * vw / vh)));
+    const bh = Math.min(vh, vw * H / W), bw = Math.min(vw, bh * W / H);
+    Object.assign(buehne.style, { width: Math.floor(bw) + 'px', height: Math.floor(bh) + 'px', aspectRatio: 'auto', maxWidth: 'none', minWidth: '0' });
+    window.scrollTo(0, 0);
+  } else {
+    W = 1600;
+    Object.assign(buehne.style, { width: '', height: '', aspectRatio: '', maxWidth: '', minWidth: '' });
+  }
   // offsetWidth/Height: echte Größe, auch wenn das Spielfeld auf dem Handy gedreht ist
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   leinwand.width = Math.round(buehne.offsetWidth * dpr); leinwand.height = Math.round(buehne.offsetHeight * dpr);
   massstab = leinwand.width / W;
 }
-addEventListener('resize', groesse); groesse();
+addEventListener('resize', groesse); if (window.visualViewport) visualViewport.addEventListener('resize', groesse); groesse();
 // Groß-Knopf: ganzer Bildschirm (wo das Handy es kann, sonst einfach ohne Kopfzeile so groß wie möglich)
 const grossKnopf = document.getElementById('gross');
 function grossSetzen(an) { document.documentElement.classList.toggle('vollbild', an); setTimeout(groesse, 50); setTimeout(groesse, 400); }
